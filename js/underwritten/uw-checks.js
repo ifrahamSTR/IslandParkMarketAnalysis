@@ -68,7 +68,7 @@
       "<li>Exclude_Comp is 0 on every row, so it filters nothing.</li>" + (C.guestFavoriteAny ? "" : "<li>is_guest_favorite is 0 on every row, so the guest-favourite filter matches nothing on “Yes”.</li>") +
       "<li>Occupancy typed to one decimal in a sheet (57.9% for 57.93%) counts as the same value: differences under 0.05 points are ignored.</li>" +
       "<li>Locations: underwritten addresses are geocoded with the US Census geocoder, which interpolates along the street; new listings use OpenStreetMap or a pin placed by hand. " +
-      "The distance band uses the same rule as the listings: straight-line km to Yellowstone’s West Entrance (under 25, 25–35, 35+). " +
+      "The distance band uses the same rule as the listings: straight-line (haversine) km to Yellowstone's West Entrance, under 25 / 25–35 / 35+; a band chosen on the card wins. The area is the nearest listing's cluster (" + UW.areas.map((a) => a.name).join(", ") + "). " +
       "The area is the nearest Airbnb listing’s; " + E(uw.rules.area.replace(/^the nearest Airbnb listing's area \((.*)\)$/, "$1")) + ".</li></ul>";
     const committed = V.committed && V.committed.length ? sec("Committed browser edits (data/underwritten_local.json)", V.committed.length, '<ul class="uw-checklist">' + V.committed.map((x) => "<li>" + E(x.id) + ": " + E(x.issue) + "</li>").join("") + "</ul>") : "";
 

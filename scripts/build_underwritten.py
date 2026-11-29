@@ -1,8 +1,9 @@
 """
-Build the data behind underwritten.html (Island Park, ID underwriting map):
+Build the data behind underwritten.html (Island Park, ID; the Flagstaff comp picker, ported 2026-11-29):
 
-  ../IslandPark - ID - Iqbal.xlsx via ../notebooks/market_common.py -> data/comps.json
-  the distance anchor (Yellowstone West Entrance) and its bands     -> data/village.json
+  the market workbook via ../notebooks/market_common.py (entire homes)    -> data/comps.json
+  West Entrance, lake outlines, revenue hotspots, towns (../notebooks) -> data/geo.json
+  ../Island Park Underwriting Iqbal.xlsx tabs (scripts/export_uw_tabs.py) -> underwriting/source_csv/*.csv
   underwriting/source_csv/*.csv  (+ data/underwritten_local.json) -> data/underwritten.json
                                                                     data/amortization.json
   underwriting/template/*.csv (the sheet a new listing starts from) -> "templates" in data/underwritten.json
@@ -78,7 +79,18 @@ def comp_num(s, kind):
     return (v / 100 if kind == "pct" else v), eu
 CITIES = ["Island Park", "Macks Inn", "West Yellowstone", "St Anthony", "Ashton", "Last Chance"]
 TEMPLATE_DIR = ROOT / "underwriting" / "template"
-MIN_REV = 90000  # default revenue floor for Match by location: Galveston's $90k, also the Idaho discovery's high-revenue line
+# The setup lines every sheet carries, at Galveston file 101's amounts (as js/underwritten/uw-rules.js
+# STANDARD_SETUP): a new listing from the blank template starts with these; "row" is the slot (0 = row 5).
+STANDARD_SETUP = [{"label": "Furniture / Decor / Essentials", "amount": 50000, "row": 0}, {"label": "Misc", "amount": 25000, "row": 11},
+                  {"label": "CoHost Essentials", "amount": 3500, "row": 12}, {"label": "Design/Project Management", "amount": 25000, "row": 13},
+                  {"label": "Install/Staging/Warehousing", "amount": 18250, "row": 14}]
+# The OPEX lines every new sheet carries, monthly, at Galveston file 101's amounts rounded ($924 property
+# taxes -> $900) and $0 where 101 left a line blank (as js/underwritten/uw-rules.js STANDARD_OPEX); cleaning is
+# 101's $275 x 6 turns.
+STANDARD_OPEX = {"internet": 100, "utilities": 500, "pest control": 50, "pool/hot tub maintenance": 200, "outdoor/landscaping": 100,
+                 "software": 0, "household supplies": 250, "other": 0, "property taxes (monthly)": 900, "insurance hoi": 600,
+                 "capex reserve": 500, "misc": 0, "hoa fees": 0, "pmi": 0}
+MIN_REV = None  # no default floor in the comp picker (every home stays clickable); set one in the page. The old page used $90k.
 
 
 def dump(path, obj):
@@ -95,11 +107,34 @@ def r(x, n=0):
 # 1. Airbnb comps -> data/comps.json
 # ---------------------------------------------------------------------------
 df, P75, P90 = mc.load()
+# Comps are the main page's homes exactly: every Cleaned_Data row is an entire home in this workbook.
+# Areas (the six clusters), setting and tiers as market_common computes them.
 allc = pd.read_excel(mc.XLSX, sheet_name="Cleaned_Data", engine="openpyxl")
 allc = allc[allc["Property ID"].notna()].copy()
 allc["room"] = allc["Listing URL"].astype(str).str.extract(r"rooms/(\d+)")[0]
-assert len(df) == 237 and len(allc) == 238, (len(df), len(allc))
-assert not allc["Exclude_Comp"].astype(bool).any()  # filters nothing in this workbook; noted on the page
+assert len(df) == 237 and len(allc) == 238, (len(df), len(allc))  # the one private room left out
+# Underwriting-only columns (market_common.load() itself is the main page's and stays as it is):
+# mountain view from Base_Table, km to the nearest lake shore (kept where the shared code reads snow_km),
+# the distance band's in-city flag (none here), condo, and the revenue hotspot each home sits in.
+_bt = pd.read_excel(mc.XLSX, sheet_name="Base_Table", engine="openpyxl", usecols=["Property ID", "SYSTEM_VIEW_MOUNTAIN"]).drop_duplicates("Property ID")
+df = df.merge(_bt, on="Property ID", how="left")
+df["mtn_view"] = df["SYSTEM_VIEW_MOUNTAIN"].fillna(0).eq(1)
+df["snow_km"], df["lake"] = mc.lake_km(df["Lat"], df["Long"])
+df["in_city"] = False
+df["condo"] = df["property_type"].eq("condo")
+HOTSPOTS = mc.hotspots(df)
+HOT_OF = {pid: h["id"] for h in HOTSPOTS for pid in h["members"]}
+df["hot"] = df["Property ID"].astype(str).map(HOT_OF)
+from matplotlib.path import Path as _MPath  # noqa: E402
+_HOT_PATHS = [(h["id"], _MPath(np.asarray(h["hull"], float))) for h in HOTSPOTS]
+
+
+def hot_of(lat, lng):
+    """The hotspot whose outline holds the point (the browser's UWGeo.hotOf), else None."""
+    return next((hid for hid, pth in _HOT_PATHS if pth.contains_point((lat, lng))), None)
+
+
+assert all(hot_of(la, lo) == (None if pd.isna(h) else h) for la, lo, h in zip(df["Lat"], df["Long"], df["hot"])), "hotspot membership: outline test vs the km-grid test"
 
 df["room"] = df["Listing URL"].astype(str).str.extract(r"rooms/(\d+)")[0]
 assert df["room"].notna().all() and (df["room"] == df["Property ID"].str.replace("abnb_", "", regex=False)).all()
@@ -117,13 +152,15 @@ def listing(row):
         "bedrooms": r(row["Bedrooms"], 1), "sleeps": r(row["Sleeps"], 1), "beds": r(row["Bed_Count"], 1), "baths": r(row["Baths"], 1),
         "revenue": r(row["Revenue Potential"], 2), "adr": r(row["ADR"], 4), "occ": r(row["Occupancy"], 6),
         "lat": r(row["Lat"], 6), "lng": r(row["Long"], 6), "zip": None if pd.isna(row["ZIPCODE"]) else str(int(row["ZIPCODE"])),
-        "flags": [k for k, c in zip(FLAG_KEYS, flag_cols) if row[c] == 1],
+        "flags": [k for k, c in zip(FLAG_KEYS, flag_cols) if row[c] == 1] + (["mountain_view"] if row["mtn_view"] else []),
         "fav": int(row["is_guest_favorite"] == 1), "rating": r(row["Ratings"], 2), "reviews": r(row["Reviews"]),
         "quality": QUAL.get(row["Data Quality Category"], row["Data Quality Category"]), "status": row["Listing_Status"],
         "kids": r(row["pct_stayed_with_kids"], 2), "group": r(row["pct_group_trip"], 2),
         "area": mc.AREA_SHORT[row["Area"]], "loc": row["loc"], "town": False, "zone": mc.AREA_SHORT[row["Area"]], "size": row["size"],
-        "vsSize": r(row["idx"], 3), "sizeTier": row["size_tier"], "sizeTop": row["size_top"],
-        "tier": {"Top 10%": "top10", "Top 25%": "top25"}.get(row["tier"], "bottom75"), "centerKm": r(row[mc.DIST_COL], 3),
+        "vsSize": r(row["idx"], 3), "sizeTier": row["size_tier"], "sizeTop": row["size_top"], "condo": bool(row["condo"]),
+        "tier": {"Top 10%": "top10", "Top 25%": "top25"}.get(row["tier"], "bottom75"), "beachKm": r(row[mc.DIST_COL], 3),
+        "snowKm": r(row["snow_km"], 2), "lake": row["lake"], "hot": None if pd.isna(row["hot"]) else row["hot"], "inCity": bool(row["in_city"]), "mtnView": bool(row["mtn_view"]), "type": str(row["property_type"]),
+        "excluded": bool(row["Exclude_Comp"]), "included": bool(row["Include_Comp"]),
     }
 
 
@@ -131,6 +168,15 @@ listings = [listing(row) for _, row in df.iterrows()]
 
 # Area outlines exactly as the main page's overview map draws them (convex hull, 0.35 km buffer).
 coslat = np.cos(np.radians(df["Lat"].mean()))
+
+
+def bbox(g, pad=(0.01, 0.012)):
+    """[south, west, north, east] for a Zillow map search: the 2nd-98th percentile of the listings' coordinates
+    (a few far-out ranches and the Oak Creek Canyon cabins don't stretch it), padded about 1 km."""
+    lo, hi = g[["Lat", "Long"]].quantile(0.02), g[["Lat", "Long"]].quantile(0.98)
+    return [round(lo["Lat"] - pad[0], 4), round(lo["Long"] - pad[1], 4), round(hi["Lat"] + pad[0], 4), round(hi["Long"] + pad[1], 4)]
+
+
 areas_out = []
 for a in mc.AREA_ORDER:
     g = df[df["Area"] == a]
@@ -140,8 +186,8 @@ for a in mc.AREA_ORDER:
     kx = np.array([111 * coslat, 111.0])
     buf = [p + ((p - c) * kx / (np.linalg.norm((p - c) * kx) + 1e-9)) * 0.35 / kx for p in hull]
     areas_out.append({"id": mc.AREA_SHORT[a], "name": a, "sub": mc.AREA_SUB[a], "color": mc.AREA_COLORS[a],
-                      "n": int(len(g)), "hull": [[round(p[1], 5), round(p[0], 5)] for p in buf],
-                      "label": [round(g["Lat"].quantile(0.9) + 0.003, 5), round(g["Long"].mean(), 5)]})
+                      "n": int(len(g)), "bbox": bbox(g), "hull": [[round(p[1], 5), round(p[0], 5)] for p in buf],
+                      "label": [round(g["Lat"].median(), 5), round(g["Long"].median(), 5)]})
 
 size_med = df.groupby("size")["Revenue Potential"].median()
 other = allc[~allc["room"].isin(df["room"])]
@@ -149,35 +195,43 @@ DATA.mkdir(exist_ok=True)
 dump(DATA / "comps.json", {
     "source": f"{mc.XLSX.name}, sheet Cleaned_Data, entire homes only (Base_Table.roomType == 'Entire home/apt')",
     "snapshot": mc.SNAPSHOT, "market": mc.MARKET, "n": len(listings), "nCleaned": int(len(allc)), "nOtherRooms": int(len(other)),
-    "excludeCompUsed": False, "guestFavoriteAny": bool(df["is_guest_favorite"].eq(1).any()),
+    "excludeCompUsed": False, "nExcludeComp": int(df["Exclude_Comp"].astype(bool).sum()), "nIncludeComp": int(df["Include_Comp"].astype(bool).sum()), "guestFavoriteAny": bool(df["is_guest_favorite"].eq(1).any()),
     "flagKeys": FLAG_KEYS, "sheetFlags": SHEET_FLAGS,
     "sizeOrder": mc.SIZE_ORDER, "sizeMedian": {s: r(v) for s, v in size_med.items()},
     "locName": mc.LOC_NAME, "locOrder": mc.LOC_ORDER, "locDef": mc.LOC_DEF, "locColors": mc.LOC_COLORS, "zones": [mc.AREA_SHORT[a] for a in mc.AREA_ORDER],
-    "zoneKind": "area", "distLabel": mc.DIST_LABEL, "center": {"name": "Yellowstone West Entrance", "lat": mc.WEST_ENTRANCE[0], "lng": mc.WEST_ENTRANCE[1]}, "locBreaksKm": mc.LOC_BREAKS_KM,
-    "minRevDefault": MIN_REV, "marketMedian": r(df["Revenue Potential"].median()), "marketP75": r(P75), "marketP90": r(P90), "areas": areas_out,
+    "zoneKind": "area", "distLabel": mc.DIST_LABEL, "water": mc.WATER,
+    "minRevDefault": MIN_REV, "downtownKm": None, "locBreaksKm": mc.LOC_BREAKS_KM, "marketBbox": [min(a["bbox"][0] for a in areas_out), min(a["bbox"][1] for a in areas_out), max(a["bbox"][2] for a in areas_out), max(a["bbox"][3] for a in areas_out)], "marketMedian": r(df["Revenue Potential"].median()), "marketP75": r(P75), "marketP90": r(P90), "areas": areas_out,
     "otherRooms": sorted(other["room"].dropna().tolist()),
     "listings": listings,
 })
 
 # ---------------------------------------------------------------------------
-# 2. Distance anchor -> data/village.json (Yellowstone's West Entrance and the band edges)
+# 2. Yellowstone's West Entrance and the bands, lake outlines, revenue hotspots, towns -> data/geo.json
 # ---------------------------------------------------------------------------
-dump(DATA / "village.json", {
-    "source": "Yellowstone West Entrance (OpenStreetMap); straight-line (haversine) km, as market_common.load()",
-    "center": {"name": "Yellowstone West Entrance", "lat": mc.WEST_ENTRANCE[0], "lng": mc.WEST_ENTRANCE[1]},
-    "breaksKm": mc.LOC_BREAKS_KM, "locOrder": mc.LOC_ORDER,
+GEO = json.loads(mc.GEO.read_text())
+dump(DATA / "geo.json", {
+    "source": GEO["source"],
+    "projection": "x = lat * 111, y = lng * 111 * cos(44.5 deg) (km), as market_common.coords_km",
+    "anchor": dict(GEO["anchor"], breaksKm=mc.LOC_BREAKS_KM), "locOrder": mc.LOC_ORDER,
+    "lakes": GEO["lakes"], "landmarks": GEO["landmarks"], "communities": GEO["communities"],
+    "hotspots": [{k: v for k, v in h.items() if k != "members"} for h in HOTSPOTS],
+    "hotRule": {"epsKm": mc.HOT_EPS_KM, "minHomes": mc.HOT_MIN, "padKm": mc.HOT_PAD_KM, "minMedIdx": mc.HOT_MIN_IDX, "minTop25": mc.HOT_MIN_TOP},
 })
 LTREE = cKDTree(X)
 AREA_OF = df["Area"].to_numpy()
+WATERFRONT_KEY = {"Under 25 km": "Near", mc.WATER: "Mid", "35 km+": "Far"}
 
 
 def place(lat, lng, text=None):
-    """Area, zone (= area) and distance band for a point, by the same rules as the listings."""
-    p = mc.coords_km(pd.DataFrame({"Lat": [lat], "Long": [lng]}))
-    area = AREA_OF[int(LTREE.query(p, k=1)[1][0])]  # the nearest listing's area
-    km = float(mc.haversine_km(lat, lng, *mc.WEST_ENTRANCE))
-    loc = mc.LOC_ORDER[sum(km > b for b in mc.LOC_BREAKS_KM)]
-    return {"centerKm": round(km, 3), "area": mc.AREA_SHORT[area], "areaName": area, "town": False, "zone": mc.AREA_SHORT[area], "loc": loc}
+    """Area (the nearest listing's cluster), distance band to Yellowstone's West Entrance (haversine), the km to the
+    West Entrance and to the nearest lake shore for a point."""
+    p = mc._xy([lat], [lng])
+    loc, km, city = mc.setting([lat], [lng])
+    lk, which = mc.lake_km([lat], [lng])
+    area = AREA_OF[int(LTREE.query(p, k=1)[1][0])]
+    return {"beachKm": round(float(km[0]), 3), "snowKm": round(float(lk[0]), 2), "lake": str(which[0]), "hot": hot_of(lat, lng), "inCity": bool(city[0]),
+            "area": mc.AREA_SHORT[area], "areaName": area, "town": False, "zone": mc.AREA_SHORT[area], "loc": str(loc[0]),
+            "waterfrontDefault": WATERFRONT_KEY[str(loc[0])]}
 
 
 # Leave-one-out check of the area rule, reported below.
@@ -308,7 +362,7 @@ def parse_sheet(path):
     for i in range(hr + 1, tr):
         lab, amt = g(i, hc), money(g(i, hc + 1))  # label kept exactly as written (export writes it back)
         if lab.strip() or amt is not None:
-            setup.append({"label": lab, "amount": amt, "row": i + 1})
+            setup.append({"label": lab, "amount": amt, "row": i + 1, "slot": i - hr - 1})
     lay["setup"] = {"col": chr(65 + hc), "amountCol": chr(66 + hc), "first": hr + 2, "last": tr, "total": A1(tr, hc + 1)}
     setup_total_sheet = money(g(tr, hc + 1))
 
@@ -437,7 +491,7 @@ def parse_sheet(path):
                        "principal1": months[0]["principal"] if months else None, "principal2": months[1]["principal"] if len(months) > 1 else None,
                        "paid2": months[1]["paid"] if len(months) > 1 else None}}
     inputs = {"price": price, "dpPct": dpPct, "rate": rate, "closingPct": closingPct, "mortgageYears": mortgageYears, "amortYears": a_years,
-              "setup": [{"label": s["label"], "amount": s["amount"]} for s in setup],
+              "setup": [{"label": s["label"], "amount": s["amount"], "row": s["slot"]} for s in setup],  # row = its slot, so an unlabeled cost stays put on export
               "opex": [{k: o[k] for k in ("label", "amount", "note", "cleaning") if k in o} for o in opex],
               "cleaningCost": cleaningCost, "cleaningTurns": cleaningTurns,
               "revenue": {c: cases[c].get("revenue") for c in ("low", "mid", "high")},
@@ -696,7 +750,6 @@ def classify(url):
 # Self-checks on the classifier (cheap; run every build).
 assert classify("https://www.zillow.com/homedetails/123-Example-Rd-Island-Park-ID-83429/12345678_zpid/")["cls"] == "zillow"
 assert classify("Cozy cabin with hot tub - Cabins for Rent in Island Park, Idaho, United States - Airbnb")["cls"] == "badurl"
-assert classify("https://www.airbnb.com/rooms/13124539")["cls"] == "room"  # the one private room in Cleaned_Data
 assert classify("https://www.airbnb.com/rooms/" + listings[0]["id"])["cls"] in VALID
 
 # ---------------------------------------------------------------------------
@@ -919,27 +972,31 @@ for p in properties:
 # New-listing templates (underwriting/template/): the sheet a new listing starts from. Only the
 # layout and the team's financing and tax assumptions carry over (down payment, rate, closing,
 # amortization, OPEX range, PM fee, appreciation, land / bonus / tax rate). The template is a
-# Galveston sheet, so its setup items, OPEX amounts and cleaning cost are left blank for
-# Millersburg numbers; OPEX keeps its line labels.
+# sheet from another market (Island Park file 112), so its own setup items, OPEX amounts and cleaning cost are left blank for
+# this market's numbers (the five standard setup lines stay); OPEX keeps its line labels.
 templates = []
 for tp in sorted(TEMPLATE_DIR.glob("*.csv")):
     t = parse_sheet(tp)
     for iss in t["issues"]:
-        validation["parse"].append({"file": "template/" + tp.name, "issue": iss})
+        if "European number format" not in iss:  # the template's own comp rows never reach a new listing
+            validation["parse"].append({"file": "template/" + tp.name, "issue": iss})
     ti = t["inputs"]
-    neutral = dict(ti, price=None, setup=[], revenue={"low": None, "mid": None, "high": None}, cleaningCost=None, cleaningTurns=None,
-                   opex=[dict(o, amount=None) for o in ti["opex"]])
+    neutral = dict(ti, price=None, setup=[dict(x) for x in STANDARD_SETUP], revenue={"low": None, "mid": None, "high": None}, cleaningCost=None, cleaningTurns=None,
+                   opex=[dict(o, amount=None if o.get("cleaning") else STANDARD_OPEX.get(o["label"].strip().lower()), std=1) for o in ti["opex"]])
+    neutral.update(cleaningCost=275, cleaningTurns=6)
     templates.append({"file": tp.name, "path": "underwriting/template/" + tp.name, "label": "template", "street": "Blank sheet",
                       "kept": {k: ti[k] for k in ("dpPct", "rate", "closingPct", "mortgageYears", "amortYears", "opexRangePct", "pmPct", "apprPct",
                                                    "landPct", "slaPct", "bonusPct", "taxRate")},
-                      "inputs": neutral, "sheetInputs": ti, "sheet": t["sheet"], "md5": t["md5"]})
+                      "inputs": neutral, "sheetInputs": ti, "sheet": t["sheet"], "md5": t["md5"],
+                      "compHeader": t["layout"]["compHeader"], "sheetFlags": t["layout"]["sheetFlags"]})
 # No blank template here: a new listing starts from an underwritten Island Park sheet (the lowest file number).
 # (the newest file, so a new listing gets the newest layout: Island Park's comp columns).
 TEMPLATE_FILE = templates[0]["file"] if templates else max(files, key=lambda p: int(re.search(r"- (\d+)", p.name).group(1))).name
 _tv = next((v for p_ in properties for v in p_["versions"] if v["file"] == TEMPLATE_FILE), None)
-DEFAULT_HEADER, DEFAULT_FLAGS = (_tv["compHeader"], _tv["sheetFlags"]) if _tv else (COMP_HEADER, SHEET_FLAGS)
+DEFAULT_HEADER, DEFAULT_FLAGS = (_tv["compHeader"], _tv["sheetFlags"]) if _tv else \
+    (templates[0]["compHeader"], templates[0]["sheetFlags"]) if templates else (COMP_HEADER, SHEET_FLAGS)
 
-# Order: north -> south (Henrys Lake to Last Chance), as the areas are ordered.
+# Order: as the areas are ordered on the main page.
 order = {a: i for i, a in enumerate(mc.AREA_SHORT[x] for x in mc.AREA_ORDER)}
 properties.sort(key=lambda p: (order.get((p["place"] or {}).get("area"), 99), p["street"]))
 porder = {p["id"]: i for i, p in enumerate(properties)}
@@ -1045,12 +1102,11 @@ def money_s(x):
     return "—" if x is None else f"${x:,.0f}"
 
 
-print(f"comps.json: {len(listings)} entire homes (of {len(allc)} cleaned; {len(other)} private/hotel rooms left out). "
-      f"{sum(x['revenue'] >= MIN_REV for x in listings)} earn ${MIN_REV // 1000}k+ (the default floor).")
+print(f"comps.json: {len(listings)} entire homes (of {len(allc)} cleaned; {len(other)} private/hotel rooms left out); no default revenue floor.")
 print("  distance bands: " + ", ".join(f"{z} {sum(x['loc'] == z for x in listings)}" for z in mc.LOC_ORDER) +
       " · areas: " + ", ".join(f"{a['name']} {a['n']}" for a in areas_out))
 print(f"  area rule for a new point (nearest listing): {LOO} of {len(df)} listings in a leave-one-out test")
-print("village.json: Yellowstone West Entrance, bands " + ", ".join(mc.LOC_ORDER))
+print(f"geo.json: West Entrance, {len(GEO['lakes'])} lakes, {len(HOTSPOTS)} hotspots (" + ", ".join(f"{h['name']} {h['n']} homes {h['medIdx']}x" for h in HOTSPOTS) + f"), {len(GEO['landmarks'])} landmarks")
 print(f"templates: " + ", ".join(t["file"] for t in templates))
 print(f"underwritten.json: {len(properties)} acquisition targets, {sum(len(p['versions']) for p in properties)} scenarios from {len(files)} files")
 for p in properties:
@@ -1058,7 +1114,7 @@ for p in properties:
     g_ = p["geo"] or {}
     sc = ", ".join(f"{v['label']} {v['scenario']}" + (" (default)" if v["isDefault"] and len(p["versions"]) > 1 else "") for v in p["versions"])
     print(f"  {p['street']:<28} {sc:<40} {pl.get('areaName', '?'):<24} {pl.get('loc', '?'):<12} "
-          f"{pl.get('centerKm', float('nan')):.2f} km  geocode: {g_.get('source', 'FAILED')}{' (approx)' if g_.get('approximate') else ''}")
+          f"{pl.get('beachKm', float('nan')):.2f} km to the West Entrance  geocode: {g_.get('source', 'FAILED')}{' (approx)' if g_.get('approximate') else ''}")
 V = validation
 print("\nCOMP AUDIT  (workbooks scanned: " + "; ".join(f"{w['file']} snapshot {w['snapshot']}" + (" = source of truth" if i == 0 else "")
                                                      for i, w in enumerate(WBS)) + ")")

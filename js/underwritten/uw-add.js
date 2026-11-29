@@ -9,7 +9,7 @@
  * A new listing starts from the blank template (underwriting/template/): the
  * team's financing and tax assumptions, with setup items, OPEX amounts and
  * revenue cases left blank, and no comps; or, by default here, from the newest
- * underwritten Island Park sheet (its financing, OPEX and setup items).
+ * underwritten sheet once this market has some (its financing, OPEX and setup items).
  */
 /* global UWGeo, UWRules */
 (function () {
@@ -33,7 +33,7 @@
       const wait = 1100 - (Date.now() - last);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       last = Date.now();
-      const params = new URLSearchParams({ q, format: "jsonv2", limit: "1", countrycodes: "us", addressdetails: "1", viewbox: "-111.80,44.82,-111.05,44.25", bounded: "1" });
+      const params = new URLSearchParams({ q, format: "jsonv2", limit: "1", countrycodes: "us", addressdetails: "1", viewbox: "-121.55,44.20,-121.15,43.88", bounded: "1" });
       const r = await fetch("https://nominatim.openstreetmap.org/search?" + params, { headers: { "Accept-Language": "en" }, referrerPolicy: "strict-origin-when-cross-origin" });
       if (!r.ok) throw new Error("OpenStreetMap lookup failed (" + r.status + ")");
       const js = await r.json();
@@ -55,8 +55,7 @@
       if (!g) { UW.toast("OpenStreetMap has no match. Click the map to place the pin.", "warn"); UW.mapApi.startPlace(p.id); return; }
       UW.setPropertyField(p.id, "pin", g);
       UW.toast(g.approximate ? "OpenStreetMap only knows the street. Drag the pin to the house." : "Pin placed from OpenStreetMap.", g.approximate ? "warn" : "");
-      UW.select(p.id, { focus: true });
-      if (g.approximate) UW.mapApi.startPlace(p.id);
+      if (g.approximate) UW.mapApi.startPlace(p.id); else UW.mapApi.reveal(p.id);
     } catch (e) { UW.toast(e.message + ". Click the map to place the pin.", "warn"); UW.mapApi.startPlace(p.id); }
   };
 
@@ -125,7 +124,7 @@
   function locText(g) {
     const c = UWGeo.classify(g.lat, g.lng);
     return (g.source === "manual" ? "Placed by hand" : "Found: " + E(g.matched || "")) + (g.approximate ? ' <span class="uw-warn">(street only; drag the pin to the house after saving)</span>' : "") +
-      " · " + E(UW.areaById[c.area].name) + ", " + E(c.loc) + ", " + c.centerKm.toFixed(1) + " km from Yellowstone’s West Entrance";
+      " · " + E(UW.areaById[c.area].name) + ", " + E(c.loc) + ", " + c.beachKm.toFixed(1) + " km from the West Entrance, " + c.snowKm.toFixed(1) + " km from " + E(c.lake) + (c.hot ? ", in the " + E(UW.hotName(c.hot)) + " hotspot" : "");
   }
 
   function onInput(e) {
@@ -178,7 +177,7 @@
       pool: g("f-pool").checked, hotTub: g("f-tub").checked, why: g("f-why").value };
     const common = { url: url || null, address, street: parts[0], city: parts[1] || za.city || null, zip: (address.match(/\b(\d{5})\b/) || [])[1] || za.zip || null,
       zpid: za.zpid || null, facts, notes: A.buildNotes(facts) };
-    let id;
+    let id, sizeUsed = null;
     if (editing) {
       id = editing.id;
       const inputs = UW.clone(editing.listing.inputs);
@@ -191,7 +190,11 @@
       inputs.price = price;
       inputs.revenue = { low: null, mid: null, high: null };
       inputs.setup = UWRules.withStandardSetup(inputs.setup);  // the five lines every sheet carries
-      Object.assign(inputs, UWRules.withStandardOpex(inputs));  // every OPEX line priced, never empty
+      // Every OPEX line priced, never empty. A blank-template listing takes the size defaults: cleaning, CapEx,
+      // insurance, supplies and software by bedrooms (projected, else as listed), internet, pest control and
+      // utilities by sqft. A listing copied from an underwritten sheet keeps that sheet's own amounts.
+      if (t.blank) { const sd = UWRules.withSizeDefaults(inputs, { beds: facts.projBeds != null ? facts.projBeds : facts.beds, sqft: facts.sqft }); Object.assign(inputs, sd.inputs); sizeUsed = sd.used; }
+      else Object.assign(inputs, UWRules.withStandardOpex(inputs));
       id = za.zpid ? "z" + za.zpid : "n" + Date.now().toString(36);
       if (UW.property(id)) id += "-" + Date.now().toString(36);
       UW.addListing(Object.assign(common, { id, kind: "new", created: new Date().toISOString().slice(0, 10), template: t.file, templateLabel: t.label, inputs, comps: [],
@@ -200,10 +203,11 @@
     dlg.close();
     UW.ui.expanded.add(id);
     UW.cardsApi.renderList();
-    UW.select(id, { focus: true });
+    // A new listing shows on the map but doesn't take it over: you stay in the overview until you click it.
     if (!found && !UW.property(id).geo) UW.mapApi.startPlace(id, address);
     else if (found && found.approximate) UW.mapApi.startPlace(id, address);
-    else document.getElementById("uw-card-" + id).scrollIntoView({ behavior: "smooth", block: "start" });
-    UW.toast(editing ? "Saved" : "Added " + common.street + ". Saved in this browser; use Export to share it.");
+    else { document.getElementById("uw-map").scrollIntoView({ behavior: "smooth", block: "start" }); UW.mapApi.reveal(id); }
+    const sz = sizeUsed && (sizeUsed.beds || sizeUsed.sqft) ? " OPEX defaults: " + [sizeUsed.beds ? sizeUsed.beds + " BR" : null, sizeUsed.sqft ? "up to " + sizeUsed.sqft.toLocaleString("en-US") + " sqft" : null].filter(Boolean).join(", ") + "." : "";
+    UW.toast(editing ? "Saved" : "Added " + common.street + "." + sz + " Saved in this browser; use Export to share it.");
   }
 })();

@@ -20,7 +20,7 @@
     "HAS_game_room", "HAS_pickleball", "HAS_mini_golf", "HAS_sauna", "HAS_playground", "HAS_waterfront", "Notes"];
   const SHEET_FLAGS = COMP_HEADER.filter((h) => h.startsWith("HAS_")).map((h) => h.slice(4));
   // The 8 amenity columns follow each sheet's own header (as scripts/build_underwritten.py's FLAG_COL):
-  // Island Park's newer sheets use Firepit / Outdoor Dining / Pack and Play instead of pool / pickleball / mini golf.
+  // Newer sheets (Island Park 110+) use Firepit / Outdoor Dining / Pack and Play instead of pool / pickleball / mini golf.
   const FLAG_COL = Object.assign(Object.fromEntries(SHEET_FLAGS.map((f) => ["HAS_" + f, f])),
     { "Firepit": "fire_pit", "Fire pit": "fire_pit", "Outdoor Dining": "outdoor_dining_area", "Pack and Play": "pack_n_play_travel_crib" });
   const flagsOfHeader = (h) => { const k = h.slice(6, 14).map((x) => FLAG_COL[x]); return k.every(Boolean) ? k : null; };

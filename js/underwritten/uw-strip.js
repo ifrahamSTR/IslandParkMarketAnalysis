@@ -24,7 +24,7 @@
     if (!host) return;
     let uw;
     try {
-      uw = await fetch("data/underwritten.json?v=20261011-uw4").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      uw = await fetch("data/underwritten.json?v=20261129-ip1").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
     } catch (e) {
       host.innerHTML = '<p class="caption">The underwriting didn’t load here. <a href="underwritten.html">Open the Underwritten Properties page</a>.</p>';
       return;
@@ -61,7 +61,7 @@
     const screen = uwCards.filter((c) => c.price && ok(c.rev.mid) && c.rev.mid / c.price >= 0.2).length;
     const lede = document.getElementById("uwx-lede");
     if (lede) lede.innerHTML = "<strong>" + uwCards.length + " acquisition targets</strong> underwritten so far. " + meets + " of " + uwCards.length + " meet the 4% low-case cash-on-cash target, and " + screen +
-      " pass the 20% revenue-to-price screen in the mid case. Pick one to open it on the map with its nearest $90k+ Airbnb comps, its comp set and the full underwriting.";
+      " pass the 20% revenue-to-price screen in the mid case. Pick one to open it on the map with its nearest Airbnb comps, its comp set and the full underwriting.";
     const nErr = cards.reduce((s, c) => s + (c.errors || 0), 0);
     if (lede && nErr) lede.innerHTML += " " + nErr + " comp rows across the sheets are not valid comps (see Data checks).";
 

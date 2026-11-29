@@ -42,18 +42,43 @@ Findings: size sets the rate (20 of the 24 Top 10% are 4BR+). Henrys Lake is 1.6
 
 1. `python ../notebooks/build_overview_notebook.py`, then run `jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=str ../notebooks/islandpark_overview.ipynb`. The builder is shared and identical across markets.
 2. `python scripts/generate_webpage_data.py` writes `js/region_data.js`, the Section 3 map and `data/listings.json`.
-3. Underwriting: put the "UW'ing - NN.csv" exports in `underwriting/source_csv/` (now 109–112), then run `python scripts/build_underwritten.py`. It geocodes with the US Census geocoder, audits the comps, and runs `node tests/test_underwritten.mjs` (60 checks).
-4. Browser test: `NODE_PATH=<playwright-core node_modules> node tests/test_underwritten_browser.mjs`.
+3. Underwriting sheets: `python scripts/export_uw_tabs.py` writes every numbered tab of `../Island Park Underwriting Iqbal.xlsx` (107, 108, 110, 111, 113–117, 121, 122, 127; "Copy of 127" becomes `127 (2)`) to `underwriting/source_csv/UW'ing - NNN.csv`, cell for cell as a Google Sheets CSV download (each cell's cached value in its number format; open and save the workbook first so the formulas are recalculated). The October CSVs 109 and 112, which are not in the new workbook, are kept in `underwriting/archive/` and are not shown.
+4. `python scripts/build_underwritten.py` geocodes with the US Census geocoder, audits the comps, works out the revenue hotspots, and runs `node tests/test_underwritten.mjs` (156 checks).
+5. Browser test: `NODE_PATH=<playwright-core node_modules> node tests/test_underwritten_browser.mjs` (115 checks).
 
-## Underwriting page: what is specific to Island Park
+## Underwriting page and comp picker (ported from Flagstaff, 2026-11-29)
 
-- **Location match:** keeps to the target's **area** (a toggle), with bedrooms ±1, revenue $90k+ and nearest first. The map shows dashed rings at 25 and 35 km round the West Entrance.
-- **The comp table follows each sheet's own header.** Sheet 109 uses the standard columns (HAS_pool, HAS_pickleball, HAS_mini_golf). Sheets 110–112 put Firepit, Outdoor Dining and Pack and Play in those places. Tables, copied rows and the CSV download all follow the target's own sheet. New listings start from the newest sheet (112), so they get its columns, OPEX and setup items.
-- **Number formats:** some comp cells are typed in European format (`$183.628,00`, `79,18%`). They are read correctly and reported under Data checks. Download UW CSV writes them back in the sheet's US format.
-- **Lot sizes:** a lot entered in acres ("0.56 acre") is converted to square feet.
-- **Sheet checks:**
-  - Every sheet's amortization block runs a few dollars ahead in its Total Paydown column, as Galveston's do. It is reported, not changed.
-  - Files 110, 111 and 112 all have a $269,000 purchase price, though they are different houses. Check that this wasn't copied over.
+`underwritten.html` now runs the Flagstaff comp picker's code (`../../Flagstaff/webpage/README.md` describes every feature): the bed / bath / distance-band chips above the map, click and box select (Shift-drag adds, Alt-drag or Box remove unselects), the selection tray, Overview vs property mode (click a target to view only it; Esc or Overview goes back), the Zillow search strip (zillow.com/island-park-id/ framed on the market, one of the five areas or the map view), My comps (confirm ticked comps, Low / Mid / High colour marks, every cell editable), the OPEX defaults by bedrooms and sqft for new listings, and the Sheet tab's comp table working like Google Sheets (paste blocks, select / copy / cut / clear ranges, arrows and Enter).
+
+What is Island Park's own:
+
+- **Distance to Yellowstone** takes the place of Flagstaff's "setting": straight-line km to the West Entrance, under 25 / 25–35 / 35 km+ (the same bands as the market page). A band chosen on a target's card wins. The map draws the 25 and 35 km rings and the West Entrance.
+- **Lakes and hotspots** take the place of the peaks: Henrys Lake and Island Park Reservoir (OpenStreetMap outlines, `../notebooks/islandpark_geo.json`), each home's km to the nearest shore (the "Lake" column), and the revenue hotspots.
+- **No default revenue floor** in the picker (the old page used $90k, which greyed out about three quarters of the homes); set one with "Revenue ≥".
+- **Storage keys** stay `islandparkUW.*`, so edits and listings saved in a browser before the port carry over.
+
+### Revenue hotspots (checked 2026-11-29)
+
+The user expected two hotspots, around the reservoir and around Henrys Lake, possibly in some sort of community. Checked on the 237 homes (`market_common.hotspots`): DBSCAN (1.5 km, 4 homes) on the homes in the top 25% for their bedroom size; each cluster's outline is its hull pushed out 0.6 km; a cluster counts only when **all** the homes inside it have a median of at least 1.10× their size's typical revenue and at least 40% are top-25% homes. Market: 1.00×, $68k.
+
+| Hotspot | Homes | Median vs size-typical | Median revenue | Top 25% |
+|---|---|---|---|---|
+| Henrys Lake east (Howard Creek Dr, Big Horn Ln, Nez Perce Dr off US-20) | 14 | 1.72× | $129k | 100% |
+| Trude, east of US-20 | 7 | 1.22× | $76k | 71% |
+| Reservoir south shore (Lakeside Lodge, Centennial Mountain Shores) | 9 | 1.21× | $122k | 56% |
+| Reservoir northeast arm (McCrea Bridge) | 11 | 1.13× | $86k | 45% |
+
+- Henrys Lake is confirmed and is the strongest pocket in the market. It is not the lakeshore itself (homes within 2 km of the shore: 1.23×, 47% top 25%) but a cluster of big branded lodges 3–5 km east of the lake (Bison Creek, Imperial Elk, Bighorn, Bison Meadows…), about 10 miles from Yellowstone.
+- The reservoir is confirmed as two shore pockets, not the whole reservoir area: homes within 0.5 km of the shore run 1.12×, but the rest of the Island Park Reservoir area is below the market (a 43-home cluster on the north shore is 0.96×).
+- "Some sort of society": no subdivision or HOA name for these clusters could be found (OpenStreetMap has none; the state parcel service did not answer). One named association is on record: *North Henry's Lake Homeowners Association v. Norton* (Idaho Supreme Court, docket 51990, 2026) held that the HOA's 2016 covenant amendment barring rentals under 30 days does not bind a lot whose owner never agreed in writing (Idaho Code § 55-3211). Where that subdivision lies was not confirmed, so it is not tied to a hotspot. The Pinion Pines chalets at Last Chance (12 listings) are a managed complex but earn at or below the market, so they are not a hotspot.
+
+### Sheet checks (2026-11-29 workbook)
+
+- **3506 Glen Tree Dr** ("Copy of 127", $975,000) could not be geocoded and OpenStreetMap does not name the street: place its pin on the map, then Export pins.
+- Comp rows that are not Airbnb links: file 114 row 30 holds a note ("Location Far away so Revenue lower"), file 121 row 35 a YouTube link.
+- Several sheets share the same Property Details (beds / baths, lot, sqft), probably copied from one sheet to the next: 107 / 108 / 117; 114 / 115; 116 / 121 / 122; 127 / 127 (2).
+- Every sheet's amortization block runs a few dollars ahead in its Total Paydown column, as before; reported, not changed. File 113's unlabeled $4,500 setup cost stays in its own row on export.
+- Some comp cells are typed in European format (`$183.628,00`): read correctly and reported under Data checks.
 
 **Standard setup lines (2026-10-14):** every new underwriting sheet made on the page carries the five lines every "UW'ing" sheet has, in their usual rows: Furniture / Decor / Essentials (row 5), Misc, CoHost Essentials, Design/Project Management and Install/Staging/Warehousing (rows 16–19). A line that is missing or has no amount gets Galveston file 101's amount ($50,000 / $25,000 / $3,500 / $25,000 / $18,250); a line the starting sheet already prices keeps its own amount. Rule: `UWRules.withStandardSetup` in `js/underwritten/uw-rules.js`, applied when a listing is created and whenever a new-listing sheet is shown or downloaded.
 

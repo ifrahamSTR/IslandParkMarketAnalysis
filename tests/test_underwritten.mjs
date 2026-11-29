@@ -1,4 +1,4 @@
-// Tests for the Island Park underwriting page. Run: node tests/test_underwritten.mjs
+// Tests for the Island Park, ID underwriting page and comp picker. Run: node tests/test_underwritten.mjs
 // (scripts/build_underwritten.py runs it automatically.)
 //  1. Formula check: every underwritten sheet recomputed from its own inputs vs its own outputs.
 //  2. CSV export: each sheet exported with its own inputs keeps every non-comp row byte for
@@ -6,10 +6,11 @@
 //     the amortization block byte for byte, writes inputs where the sheet expects them, and puts
 //     each amenity flag under the sheet's own header (110-112 use Firepit / Outdoor Dining / Pack and Play).
 //  3. Location rules in the browser (uw-geo.js) match the Python build on every point of
-//     tests/fixtures/place_check.json, and every listing's own band / area.
+//     tests/fixtures/place_check.json (area, zone, distance band, km to the West Entrance and to the lake,
+//     hotspot), and every listing's own area and setting.
 //  4. Comp classes, the picker (Cleaned_Data entire homes only) and copy rows.
-//  5. The two matching modes: location keeps to the target's area, bedrooms +/-1, nearest
-//     first; amenities rank the whole market (nothing excluded); comp-set tags, no
+//  5. The two matching modes: location keeps to the target's area (one of the five
+//     clusters) and its setting, bedrooms +/-1, nearest first; amenities rank the whole market (nothing excluded); comp-set tags, no
 //     duplicates, the cap of 15.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -22,11 +23,13 @@ const M = require(join(ROOT, "js/underwritten/uw-math.js"));
 const C = require(join(ROOT, "js/underwritten/uw-csv.js"));
 const G = require(join(ROOT, "js/underwritten/uw-geo.js"));
 const R = require(join(ROOT, "js/underwritten/uw-rules.js"));
+const Z = require(join(ROOT, "js/underwritten/uw-zillow.js"));
 const UW = JSON.parse(readFileSync(join(ROOT, "data/underwritten.json"), "utf8"));
 const COMPS = JSON.parse(readFileSync(join(ROOT, "data/comps.json"), "utf8"));
-const VILLAGE = JSON.parse(readFileSync(join(ROOT, "data/village.json"), "utf8"));
+const GEO = JSON.parse(readFileSync(join(ROOT, "data/geo.json"), "utf8"));
 const FIX = JSON.parse(readFileSync(join(ROOT, "tests/fixtures/place_check.json"), "utf8"));
 const src = (f) => readFileSync(join(ROOT, "underwriting/source_csv", f), "utf8");
+const tpl = (f) => readFileSync(join(ROOT, "underwriting/template", f), "utf8");
 
 let failures = 0, checks = 0;
 const fail = (msg) => { failures++; console.log("  FAIL " + msg); };
@@ -66,7 +69,7 @@ for (const { v } of versions) {
   ok(back.length === v.comps.length, `${v.file}: ${back.length} comp rows written back, ${v.comps.length} in the sheet`);
   ok(back.every((r, i) => !i || +r[1].replace(/[$,]/g, "") <= +back[i - 1][1].replace(/[$,]/g, "")), `${v.file}: comp rows not revenue high to low`);
   const byUrl = new Map(v.comps.map((c) => [c.url, c]));
-  ok(back.every((r) => { const c = byUrl.get(r[0]); return c && Math.abs(+r[1].replace(/[$,]/g, "") - c.revenue) < 0.01 && Math.abs(parseFloat(r[5]) / 100 - c.occupancy) < 1e-6 &&
+  ok(back.every((r) => { const c = byUrl.get(r[0]); return c && (r[1] === "" ? c.revenue == null : Math.abs(+r[1].replace(/[$,]/g, "") - c.revenue) < 0.01) && (r[5] === "" ? c.occupancy == null : Math.abs(parseFloat(r[5]) / 100 - c.occupancy) < 1e-6) &&
     L.comps.flags.every((f, k) => +r[6 + k] === (c.flags[f] ? 1 : 0)); }), `${v.file}: a comp value or flag changed on export`);
   // Edited: new price, revenue, and four listings as comps.
   const m = Object.assign({ notes: v.notes, url: v.url }, JSON.parse(JSON.stringify(v.inputs)), { price: 512345, revenue: { low: 101000, mid: 121000, high: 141000 },
@@ -79,31 +82,61 @@ for (const { v } of versions) {
   console.log(`  ok   ${v.file}: non-comp rows unchanged; comps back in revenue order; amortization rows ${L.amort.first + 1}-${L.amort.last + 1} identical after an edit; columns ${v.compHeader.slice(6, 14).join(", ")}`);
 }
 
+// The blank template a new listing starts from (until this market has its own sheets).
+for (const T of UW.templates || []) {
+  const TEXT = tpl(T.file), S = C.parse(TEXT), L = C.locate(S.rows);
+  const same = C.exportSheet(TEXT, Object.assign({ notes: S.rows[L.notes[0]][L.notes[1]], url: S.rows[L.url[0]][L.url[1]] }, T.sheetInputs));
+  ok(same === TEXT, `template ${T.file}: exported with its own inputs is not byte-identical`);
+  const I = T.inputs;
+  ok(I.price == null && I.setup.length === 5 && I.setup.every((x) => R.STANDARD_SETUP.some((s) => s.label === x.label && s.amount === x.amount)) && I.opex.every((o) => o.cleaning || o.amount != null) && I.cleaningCost === 275 && ["low", "mid", "high"].every((c) => I.revenue[c] == null),
+    "template: revenue not blank, an OPEX line unpriced, or setup isn't exactly the five standard lines");
+  ok(Object.keys(T.kept).every((k) => I[k] === T.kept[k] && T.kept[k] === T.sheetInputs[k]), "template: financing / tax assumptions differ from the sheet's");
+  const m = Object.assign(JSON.parse(JSON.stringify(I)), { notes: "Property Details:\n-- Bed / Bath (projected): 3 / 2", url: "https://www.zillow.com/homedetails/1-Test-Rd-Santa-Rosa-Beach-FL-32459/1_zpid/", price: 650000,
+    comps: [listings[5], listings[0], listings[12]].map((l) => R.rowFromListing(l, "n")) });
+  const out = C.exportSheet(TEXT, m), O = C.parse(out);
+  ok(C.amortBlock(out) === C.amortBlock(TEXT), "template: amortization block differs after a new-listing export");
+  let left = 0;
+  for (let i = L.setup.first; i <= L.setup.last; i++) if ((O.rows[i][L.setup.col] || O.rows[i][L.setup.col + 1]) && !R.STANDARD_SETUP.some((s) => R.setupKey(s.label) === R.setupKey(O.rows[i][L.setup.col]))) left++;
+  for (let i = L.opex.first; i <= L.opex.last; i++) if (O.rows[i][L.opex.col].trim() && !O.rows[i][L.opex.col + 1].trim()) left++;
+  ok(left === 0 && O.rows[L.cleaningCost[0]][L.cleaningCost[1]] === " $ 275 ", `template: ${left} other-market setup lines left in or OPEX lines left empty`);
+  ok(L.comps.flags.join() === UW.sheetFlags.join(), "template: copy rows and the template's comp columns differ");
+  console.log(`  ok   template ${T.file}: byte-identical with its own inputs; new listing keeps the amortization block, standard setup and OPEX, cleaning; columns ${L.comps.header.slice(6, 14).join(", ")}`);
+}
+
 // ---------------------------------------------------------------------------
 console.log("\n3. LOCATION RULES: browser vs build\n");
-G.init(VILLAGE, listings);
+G.init(GEO, listings);
 {
   let bad = 0;
   for (const p of FIX.points) {
     const c = G.classify(p.lat, p.lng);
-    if (c.loc !== p.loc || c.zone !== p.zone || c.town !== p.town || c.area !== p.area || Math.abs(c.centerKm - p.centerKm) > 0.0015) {
+    if (c.loc !== p.loc || c.hot !== p.hot || c.lake !== p.lake || c.zone !== p.zone || c.town !== p.town || c.area !== p.area || c.inCity !== p.inCity || Math.abs(c.beachKm - p.beachKm) > 0.0015 || Math.abs(c.snowKm - p.snowKm) > 0.011) {
       bad++;
-      if (bad <= 5) fail(`point ${p.lat},${p.lng}: browser ${c.loc}/${c.zone}/${c.area}/${c.centerKm} vs build ${p.loc}/${p.zone}/${p.area}/${p.centerKm}`);
+      if (bad <= 5) fail(`point ${p.lat},${p.lng}: browser ${c.loc}/${c.zone}/${c.area}/${c.beachKm} vs build ${p.loc}/${p.zone}/${p.area}/${p.beachKm}`);
     }
   }
   checks++;
   if (bad) fail(`${bad} of ${FIX.points.length} points disagree`);
   const counts = {};
   FIX.points.forEach((p) => (counts[p.loc] = (counts[p.loc] || 0) + 1));
-  console.log(`  ${bad ? "FAIL" : "ok  "} ${FIX.points.length} points agree on setting, zone, area and distance (${Object.entries(counts).map(([k, v]) => k + " " + v).join(", ")})`);
+  console.log(`  ${bad ? "FAIL" : "ok  "} ${FIX.points.length} points agree on band, zone, area, hotspot and distances to the West Entrance and the lake (${Object.entries(counts).map(([k, v]) => k + " " + v).join(", ")})`);
   let own = 0;
-  listings.forEach((l) => { const c = G.classify(l.lat, l.lng); if (c.loc === l.loc && c.town === l.town && c.zone === l.zone && c.area === l.area) own++; });
-  ok(own === listings.length, `listings: ${own} of ${listings.length} get their own band / area`);
-  console.log(`  ok   every listing's own point gives its setting, zone and area (${own} of ${listings.length})`);
-  const a = G.zillowAddress("https://www.zillow.com/homedetails/4143-Huckleberry-Ln-1-Island-Park-ID-83429/232874173_zpid/");
-  ok(a && a.street === "4143 Huckleberry Ln 1" && a.city === "Island Park" && a.state === "ID" && a.zip === "83429" && a.zpid === "232874173", "Zillow slug not read: " + JSON.stringify(a));
-  const pl = UW.properties.map((p) => [p, G.classify(p.geo.lat, p.geo.lng)]);
-  ok(pl.every(([p, c]) => c.area === p.place.area && c.loc === p.place.loc), "a target's area / band differs between the browser and the build");
+  listings.forEach((l) => { const c = G.classify(l.lat, l.lng); if (c.town === l.town && c.zone === l.zone && c.area === l.area && c.loc === l.loc && c.inCity === l.inCity && Math.abs(c.beachKm - l.beachKm) < 0.0015 && Math.abs(c.snowKm - l.snowKm) < 0.011) own++; });
+  ok(own === listings.length, `listings: ${own} of ${listings.length} get their own area, setting and distances`);
+  console.log(`  ok   every listing's own point gives its area (cluster), zone, setting and distances (${own} of ${listings.length})`);
+  // A setting chosen on the card wins over the pin.
+  const far = listings.find((l) => l.loc === "35 km+");
+  ok(G.classify(far.lat, far.lng, "", "Near").loc === "Under 25 km" && G.classify(far.lat, far.lng).loc === "35 km+" && G.classify(far.lat, far.lng).waterfrontDefault === "Far", "a band chosen on the card does not win");
+  ok(G.classify(GEO.anchor.lat, GEO.anchor.lng).beachKm === 0 && G.classify(GEO.anchor.lat, GEO.anchor.lng).loc === "Under 25 km", "the West Entrance is not 0 km / under 25 km");
+  ok(GEO.hotspots.length >= 2 && GEO.hotspots[0].id === "henrys" && GEO.hotspots.some((h) => h.id.startsWith("res-")) && GEO.hotspots.every((h) => h.medIdx >= 1.1 && h.top25 >= 0.4),
+    "the hotspots are not Henrys Lake first plus a reservoir pocket, each at 1.10x+ and 40%+ top-25%: " + GEO.hotspots.map((h) => h.id + " " + h.medIdx).join(", "));
+  ok(listings.filter((l) => l.hot).every((l) => G.hotOf(l.lat, l.lng) === l.hot) && listings.filter((l) => !l.hot).every((l) => G.hotOf(l.lat, l.lng) === null), "a listing's hotspot differs between the browser and the build");
+  const a = G.zillowAddress("https://www.zillow.com/homedetails/4149-Sugar-Pine-Dr-Island-Park-ID-83429/104632579_zpid/");
+  ok(a && a.street === "4149 Sugar Pine Dr" && a.city === "Island Park" && a.state === "ID" && a.zip === "83429" && a.zpid === "104632579", "Zillow slug not read: " + JSON.stringify(a));
+  const k = G.zillowAddress("https://www.zillow.com/homedetails/1-Main-St-West-Yellowstone-MT-59758/1_zpid/");
+  ok(k && k.city === "West Yellowstone" && k.street === "1 Main St", "two-word city not read: " + JSON.stringify(k));
+  const pl = UW.properties.filter((p) => p.geo).map((p) => [p, G.classify(p.geo.lat, p.geo.lng)]);
+  ok(pl.every(([p, c]) => c.area === p.place.area), "a target's area differs between the browser and the build");
 }
 
 // ---------------------------------------------------------------------------
@@ -116,47 +149,54 @@ const ctx = { byId, index: UW.audit.index || {}, badUrls: UW.audit.badUrls || {}
   ok(R.classify({ url: "Cozy cabin - Cabins for Rent in Island Park" }, ctx).cls === "badurl", "a title is not flagged as a bad URL");
   ok(["usable", "possibly"].includes(R.classify(R.rowFromListing(l, ""), ctx).cls), "a listing's own row is not usable");
   ok(R.classify(R.rowFromListing(l, ""), ctx).changes.length === 0, "a listing's own row shows value changes");
-  ok(!R.canPick(COMPS.otherRooms[0], byId) && COMPS.otherRooms.length === 1, "the private room can be picked as a comp");
+  ok(COMPS.otherRooms.length === 1 && listings.every((x) => R.canPick(x.id, byId)) && COMPS.otherRooms.every((id) => !R.canPick(id, byId)), "every entire home must be pickable and the one private room not");
   const tsv = C.compsTSV([R.rowFromListing(listings[3], "a"), R.rowFromListing(listings[0], "b")]).split("\n");
   ok(tsv.length === 2 && tsv.every((r) => r.split("\t").length === 15) && +tsv[0].split("\t")[1] >= +tsv[1].split("\t")[1], "copied rows are not 15 columns in revenue order");
-  ok(COMPS.n === 237 && listings.every((x) => x.quality === "Good" || x.quality === "Possibly Good"), "comps.json is not the 237 Good / Possibly Good entire homes");
-  console.log("  ok   Zillow URL / title / workbook row classes; private room not pickable; copy rows 15 columns, revenue high to low");
+  ok(COMPS.n === 237 && listings.length === 237, "comps.json is not the 237 entire homes");
+  ok(COMPS.areas.map((a) => a.name).join() === "Henrys Lake,North Island Park,Macks Inn & Big Springs,Island Park Reservoir,Last Chance & Harriman", "the areas are not the five clusters");
+  ok(COMPS.minRevDefault === null && listings.every((l) => l.snowKm >= 0 && l.lake), "a default revenue floor is set, or a listing has no lake distance");
+  console.log("  ok   Zillow URL / title / workbook row classes; 237 entire homes pickable, the one room not; five areas; copy rows 15 columns, revenue high to low");
 }
 
 // ---------------------------------------------------------------------------
 console.log("\n5. MATCHING\n");
 {
   const prof = (beds, flags) => ({ beds, baths: 1, sleeps: beds * 2 + 2, flags: Object.fromEntries(R.PROFILE_FLAGS.map((f) => [f, (flags || []).includes(f) ? 1 : 0])) });
-  // A target at Henrys Lake and one on the Reservoir side, from the listings' own area centres.
+  // A target in Henrys Lake and one in Last Chance & Harriman, at the listings' own area centres.
   const at = (id) => { const ls = listings.filter((l) => l.area === id); const lat = ls.reduce((x, l) => x + l.lat, 0) / ls.length, lng = ls.reduce((x, l) => x + l.lng, 0) / ls.length; return Object.assign({ lat, lng }, G.classify(lat, lng)); };
-  const vt = at("henrys"), ct = at("reservoir");
-  ok(vt.zone === "henrys" && ct.zone === "reservoir", "test targets are not in the expected areas: " + vt.zone + ", " + ct.zone);
-  const above = listings.filter((l) => l.revenue >= COMPS.minRevDefault);
-  const vm = R.matchLocation(above, { lat: vt.lat, lng: vt.lng, zone: vt.zone, beds: 4 }, { zone: true });
-  const cm = R.matchLocation(above, { lat: ct.lat, lng: ct.lng, zone: ct.zone, beds: 4 }, { zone: true });
-  ok(vm.length > 0 && vm.every((x) => x.l.zone === "henrys" && Math.abs(x.l.bedrooms - 4) <= 1), "Henrys Lake target: a match from another area or beyond bedrooms +/-1");
-  ok(cm.length > 0 && cm.every((x) => x.l.zone === "reservoir" && Math.abs(x.l.bedrooms - 4) <= 1), "Reservoir target: a match from another area or beyond bedrooms +/-1");
+  const vt = at("henrys"), ct = at("lastchance");
+  ok(vt.zone === "henrys" && ct.zone === "lastchance", "test targets are not in the expected areas: " + vt.zone + ", " + ct.zone);
+  const above = listings;
+  const vm = R.matchLocation(above, { lat: vt.lat, lng: vt.lng, zone: vt.zone, beds: 3 }, { zone: true });
+  const cm = R.matchLocation(above, { lat: ct.lat, lng: ct.lng, zone: ct.zone, beds: 3 }, { zone: true });
+  ok(vm.length > 0 && vm.every((x) => x.l.zone === "henrys" && Math.abs(x.l.bedrooms - 3) <= 1), "Henrys Lake target: a match from another area or beyond bedrooms +/-1");
+  ok(cm.length > 0 && cm.every((x) => x.l.zone === "lastchance" && Math.abs(x.l.bedrooms - 3) <= 1), "Last Chance target: a match from another area or beyond bedrooms +/-1");
   ok([vm, cm].every((m) => m.every((x, i) => !i || x.d >= m[i - 1].d)), "location matches are not nearest first");
-  const off = R.matchLocation(above, { lat: vt.lat, lng: vt.lng, zone: vt.zone, beds: 4 }, { zone: false });
+  const off = R.matchLocation(above, { lat: vt.lat, lng: vt.lng, zone: vt.zone, beds: 3 }, { zone: false });
   ok(off.length > vm.length && off.some((x) => x.l.zone !== "henrys"), "turning 'same area' off does not widen the match");
-  console.log(`  ok   location: Henrys Lake 4BR target ${vm.length} matches (all Henrys Lake), Reservoir 4BR target ${cm.length} (all Reservoir), $90k+, nearest first; area off widens to ${off.length}`);
+  const gm = R.matchLocation(above, { lat: vt.lat, lng: vt.lng, zone: vt.zone, waterType: "Near", beds: 4 }, { zone: true, water: true });
+  ok(gm.length > 0 && gm.every((x) => x.l.zone === "henrys" && x.l.loc === "Under 25 km"), "same band: an under-25-km target matched a home farther out");
+  console.log(`  ok   location: Henrys Lake 3BR target ${vm.length} matches (all Henrys Lake), Last Chance 3BR target ${cm.length} (all Last Chance & Harriman), nearest first; area off widens to ${off.length}; an under-25-km 4BR gets ${gm.length}, all under 25 km`);
   const am = R.matchAmenity(listings, prof(2, ["hot_tub"]), { bedsExact: true, sleepsWindow: 2, pool: null, prefs: Object.fromEntries(R.AMENITY_ORDER.map((f) => [f, "prefer"])) });
   ok(am.length === listings.length, "amenity ranking dropped homes (it must rank the whole market)");
   const firstOff = am.findIndex((x) => x.bedsTier > 0);
   ok(firstOff < 0 || am.slice(firstOff).every((x) => x.bedsTier > 0), "amenity ranking: an off-bedroom home ranks above an exact one");
-  ok(am[0].l.bedrooms === 2 && am[0].l.flagSet.has("hot_tub") && !am[0].l.flagSet.has("pool"), "amenity ranking: the top home is not a 2BR with a hot tub and no pool");
+  ok(am[0].l.bedrooms === 2 && !am[0].l.flagSet.has("pool"), "amenity ranking: the top home is not a 2BR with no pool (the profile has none)");
+  // Within the same bedroom, sleeps and pool tier, homes with the preferred hot tub come first.
+  const tier = (x) => [x.bedsTier, x.sleepsTier, x.poolOk ? 0 : 1].join();
+  ok(am.every((x, i) => !i || tier(x) !== tier(am[i - 1]) || !(x.l.flagSet.has("hot_tub") && !am[i - 1].l.flagSet.has("hot_tub"))), "amenity ranking: a hot-tub home ranks below one without in the same tier");
   ok(am.findIndex((x) => x.l.bedrooms !== 2) === listings.filter((l) => l.bedrooms === 2).length, "amenity ranking: not every 2BR ranks first");
-  console.log(`  ok   amenities: all ${am.length} homes ranked, bedrooms first; top: ${am[0].l.title} (${am[0].l.bedrooms}BR, hot tub)`);
+  console.log(`  ok   amenities: all ${am.length} homes ranked, bedrooms, sleeps and pool before the hot tub; top: ${am[0].l.title} (${am[0].l.bedrooms}BR, no pool)`);
   // Comp set: tags, no duplicates, cap of 15.
   const t = { lat: ct.lat, lng: ct.lng, street: "123 Example Rd" };
-  const note = (mode) => (l) => R.autoNote(l, "Island Park Reservoir", t, mode, null);
+  const note = (mode) => (l) => R.autoNote(l, "Kachina Village & Mountainaire", t, mode, null);
   let rows = [];
   ({ rows } = R.addToSet(rows, cm[0].l, { byId, mode: "location", note: note("location") }));
   let r2 = R.addToSet(rows, cm[0].l, { byId, mode: "location", note: note("location") });
   ok(r2.result === "duplicate" && r2.rows.length === 1, "adding the same comp twice duplicated it");
   r2 = R.addToSet(rows, cm[0].l, { byId, mode: "amenity", note: note("amenity") });
   ok(r2.result === "both" && /^\[Location \+ Amenity match\] /.test(r2.rows[0].notes), "a comp found by both modes is not retagged");
-  ok(/^\[Location match\] \d+\.\d mi from 123 Example Rd · \d+BR\/[\d.]+BA · sleeps \d+/.test(rows[0].notes) && / · (Under 25 km|25–35 km|35 km\+) · Island Park Reservoir$/.test(rows[0].notes),
+  ok(/^\[Location match\] \d+\.\d mi from 123 Example Rd · \d+BR\/[\d.]+BA · sleeps \d+/.test(rows[0].notes) && / · (Under 25 km|25–35 km|35 km\+) · Kachina Village & Mountainaire$/.test(rows[0].notes),
     "auto note not in the expected form: " + rows[0].notes);
   let full = [];
   listings.slice(0, 20).forEach((l) => { full = R.addToSet(full, l, { byId, mode: "location", note: note("location") }).rows; });
@@ -191,6 +231,47 @@ console.log("\nSTANDARD SETUP LINES: every new sheet carries the five, at Galves
 }
 
 // ---------------------------------------------------------------------------
+console.log("\nZILLOW SEARCH LINKS: the frame, the filters, the URL\n");
+{
+  const bad = (m) => fail("zillow: " + m);
+  const parse = (u) => JSON.parse(decodeURIComponent(u.split("searchQueryState=")[1]));
+  const frames = [["whole market", COMPS.marketBbox, listings]].concat(COMPS.areas.map((a) => [a.name, a.bbox, listings.filter((l) => l.area === a.id)]));
+  frames.forEach(([name, b, ls]) => {
+    const q = parse(Z.url(b, { beds: 3, baths: 2 })), m = q.mapBounds;
+    if (!(b[0] < b[2] && b[1] < b[3] && m.south === b[0] && m.north === b[2] && m.west === b[1] && m.east === b[3])) bad(name + ": the frame is not south < north, west < east, or was changed");
+    const inside = ls.filter((l) => l.lat >= b[0] && l.lat <= b[2] && l.lng >= b[1] && l.lng <= b[3]).length;
+    if (inside < ls.length * 0.95) bad(name + ": the frame holds only " + inside + " of its " + ls.length + " comps");
+    if (!(m.south > 44.2 && m.north < 44.8 && m.west > -111.8 && m.east < -111.1)) bad(name + ": the frame is not round Island Park");
+  });
+  const q = parse(Z.url(COMPS.marketBbox, { beds: 3, baths: 2.5 }));
+  if (!(Z.url(COMPS.marketBbox).startsWith("https://www.zillow.com/island-park-id/?searchQueryState=") && q.filterState.beds.min === 3 && q.filterState.baths.min === 2.5 && q.isMapVisible && q.usersSearchTerm === "Island Park, ID")) bad("the URL or its filters are not as expected");
+  const any = parse(Z.url(COMPS.marketBbox, { beds: 0, baths: 0 }));
+  if (any.filterState.beds || any.filterState.baths) bad("'Any' beds / baths still sends a minimum");
+  console.log("  " + (failures ? "FAIL" : "ok  ") + " frames for the whole market and the five areas hold their comps (" + frames.map(([n, , ls]) => ls.length).join(", ") + "); URL = zillow.com/island-park-id/ + searchQueryState with mapBounds, beds / baths minimums only when set");
+}
+
+// ---------------------------------------------------------------------------
+console.log("\nMY COMPS: a comp's sheet row with the user's edits on top; the Low / Mid / High mark is a colour only\n");
+{
+  const bad = (m) => fail("my comps: " + m);
+  const l = listings[3];
+  const own = R.rowFromListing(l, "n");
+  const plain = R.myCompRow(l, { id: l.id, tier: null, edits: {} }, "n");
+  if (JSON.stringify(Object.assign({}, plain, { tier: undefined })) !== JSON.stringify(Object.assign({}, own, { tier: undefined })) || plain.tier !== null) bad("an unedited entry is not the listing's own row");
+  const e = { id: l.id, tier: "high", edits: { revenue: 99999, bedrooms: 4, sleeps: 9, adr: 301.5, occupancy: 0.5, url: " https://www.airbnb.com/rooms/1 ", notes: "my note", flags: { hot_tub: 0, sauna: 1 } } };
+  const r = R.myCompRow(l, e, "n");
+  if (!(r.revenue === 99999 && r.bedrooms === 4 && r.sleeps === 9 && r.adr === 301.5 && r.occupancy === 0.5 && r.url === "https://www.airbnb.com/rooms/1" && r.notes === "my note" && r.flags.hot_tub === 0 && r.flags.sauna === 1 && r.tier === "high")) bad("edits not applied: " + JSON.stringify(r));
+  if (r.flags.game_room !== own.flags.game_room || l.revenue === 99999) bad("an unedited flag changed, or the listing itself was changed");
+  if (R.myCompRow(l, { id: l.id, tier: "purple", edits: {} }, "n").tier !== null) bad("an unknown mark is kept");
+  if (R.myCompRow(l, { id: l.id, tier: "mid", edits: { notes: "" } }, "n").notes !== "") bad("a notes cell the user emptied comes back");
+  if (R.myCompRow(l, { id: l.id, edits: { revenue: "abc", bedrooms: NaN } }, "n").revenue !== own.revenue) bad("a non-number replaced a value");
+  const a = R.myCompRow(listings[0], { id: listings[0].id, tier: "low", edits: { revenue: 1000 } }, ""), b = R.myCompRow(listings[1], { id: listings[1].id, tier: null, edits: { revenue: 500000 } }, "");
+  const lines = C.compsTSV([a, b]).split("\n");
+  if (!(lines.length === 2 && lines.every((x) => x.split("\t").length === 15) && lines[0].split("\t")[1] === "500000" && lines[1].split("\t")[1] === "1000" && !/low|mid|high/i.test(lines.join("")))) bad("sheet rows: not 15 columns, not revenue high to low on the edited values, or the mark leaked into the text");
+  console.log("  " + (failures ? "FAIL" : "ok  ") + " edits (revenue, bedrooms, sleeps, ADR, occupancy, URL, notes, amenity flags) sit on top of the listing's own row; marks are colour only; copy rows are 15 columns in edited-revenue order");
+}
+
+// ---------------------------------------------------------------------------
 console.log("\nSTANDARD OPEX LINES: every new sheet carries all fifteen, priced (Galveston file 101, rounded)\n");
 {
   const bad = (m) => fail("standard OPEX: " + m);
@@ -200,7 +281,25 @@ console.log("\nSTANDARD OPEX LINES: every new sheet carries all fifteen, priced 
   const kept = R.withStandardOpex({ opex: [{ label: "Property Taxes (Monthly)", amount: 385 }, { label: "PMI", amount: null }], cleaningCost: 150, cleaningTurns: 8 });
   if (!(kept.opex.find((o) => o.label === "Property Taxes (Monthly)").amount === 385 && kept.opex.find((o) => o.label === "PMI").amount === 0 && kept.cleaningCost === 150 && kept.cleaningTurns === 8))
     bad("a priced line or the cleaning cost changed, or a blank line wasn't filled");
+  // Size defaults (the Flagstaff tables): bedrooms -> cleaning x turns, CapEx, insurance, supplies, software; sqft -> internet, pest control, utilities.
+  {
+    const line = (o, l) => o.opex.find((x) => R.setupKey(x.label) === R.setupKey(l)).amount;
+    const blank = { opex: [], cleaningCost: null, cleaningTurns: null };
+    const a = R.withSizeDefaults(blank, { beds: 4, sqft: 2400 }), o = a.inputs;
+    if (!(o.cleaningCost === 225 && o.cleaningTurns === 6.25 && line(o, "CapEx Reserve") === 400 && line(o, "Insurance HOI") === 300 && line(o, "Household Supplies") === 205 && line(o, "Software") === 0)) bad("4 BR defaults are not the 4 BR row");
+    if (!(line(o, "Internet") === 100 && line(o, "Pest Control") === 75 && line(o, "Utilities") === 625 && a.used.sqft === 2750 && a.used.beds === 4)) bad("2,400 sqft is not the 2,750 row");
+    const rows = [[1000, 325, 60], [1001, 425, 60], [1500, 425, 60], [2000, 525, 60], [2750, 625, 75], [3500, 700, 75], [4500, 825, 75], [9000, 825, 75], [400, 325, 60]];
+    rows.forEach(([s, u, p]) => { const x = R.withSizeDefaults(blank, { beds: 3, sqft: s }).inputs; if (line(x, "Utilities") !== u || line(x, "Pest Control") !== p) bad(s + " sqft gives utilities " + line(x, "Utilities") + ", pest " + line(x, "Pest Control")); });
+    const turns = [[0, 1, 8.5], [1, 1, 8.5], [2, 2, 8], [3, 3, 7], [5, 5, 5.5], [6, 6, 5], [7, 7, 5], [9, 7, 5]];
+    turns.forEach(([b, used, t]) => { const x = R.withSizeDefaults(blank, { beds: b, sqft: 1000 }); if (x.used.beds !== used || x.inputs.cleaningTurns !== t) bad(b + " BR gives the " + x.used.beds + " BR row, turns " + x.inputs.cleaningTurns); });
+    const none = R.withSizeDefaults(blank, {});
+    if (!(none.inputs.cleaningCost === 275 && none.inputs.cleaningTurns === 6 && line(none.inputs, "Utilities") === 500 && none.used.beds === null && none.used.sqft === null)) bad("no size should leave the generic defaults");
+    const half = R.withSizeDefaults(blank, { beds: 2 });
+    if (!(half.inputs.cleaningCost === 150 && line(half.inputs, "Utilities") === 500)) bad("bedrooms only: sqft lines should stay generic");
+    console.log("  ok   size defaults: 4 BR / 2,400 sqft -> cleaning $225 x 6.25, CapEx $400, insurance $300, supplies $205; internet $100, pest $75, utilities $625 (2,750 row); sqft and bedroom edges; no size = generic");
+  }
   // Exported from this site's new-listing template (blank lines and all), every OPEX row has a value; zeros show as "$ -".
+
   const tdir = (UW.templates || []).some((t) => t.file === UW.templateFile) ? "underwriting/template" : "underwriting/source_csv";
   const TT = readFileSync(join(ROOT, tdir, UW.templateFile), "utf8"), L0 = C.locate(C.parse(TT).rows);
   const base = (UW.templates || []).find((t) => t.file === UW.templateFile) || UW.properties.flatMap((p) => p.versions).find((v) => v.file === UW.templateFile);
