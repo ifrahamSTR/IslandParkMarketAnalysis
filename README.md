@@ -7,7 +7,7 @@ Static site (no build step), the same template as the Galveston, Bend, Gulf Shor
 - Traveller Demographics
 - STR Regulations
 
-It also has the **Underwritten Properties** page (`underwritten.html`), linked from an Underwriting strip under the hero. No buy boxes yet.
+It also has the **Underwritten Properties** page (`underwritten.html`), linked from an Underwriting strip under the hero, and the **Buy Boxes** page (`buybox.html`, 2026-12-01), linked from the header of both pages and the hero.
 
 Live: https://ifrahamstr.github.io/IslandParkMarketAnalysis/ (repo `ifrahamSTR/IslandParkMarketAnalysis`).
 
@@ -83,3 +83,25 @@ The user expected two hotspots, around the reservoir and around Henrys Lake, pos
 **Standard setup lines (2026-10-14):** every new underwriting sheet made on the page carries the five lines every "UW'ing" sheet has, in their usual rows: Furniture / Decor / Essentials (row 5), Misc, CoHost Essentials, Design/Project Management and Install/Staging/Warehousing (rows 16–19). A line that is missing or has no amount gets Galveston file 101's amount ($50,000 / $25,000 / $3,500 / $25,000 / $18,250); a line the starting sheet already prices keeps its own amount. Rule: `UWRules.withStandardSetup` in `js/underwritten/uw-rules.js`, applied when a listing is created and whenever a new-listing sheet is shown or downloaded.
 
 **Standard OPEX lines (2026-10-15):** every new underwriting sheet made on the page carries all fifteen monthly OPEX lines with a value, never empty. A missing or blank line gets Galveston file 101's amount, rounded: Internet $100, Utilities $500, Pest Control $50, Pool/Hot Tub Maintenance $200, Outdoor/Landscaping $100, Software $0, Household Supplies $250, Cleaning $275 × 6 turns ($1,650), Other $0, Property Taxes $900 (101 has $924), Insurance HOI $600, CapEx Reserve $500, MISC $0, HOA fees $0, PMI $0. That's $4,850 a month in total. A $0 line is written as the sheet's "$ -". A line the starting sheet already prices keeps its own amount. Rule: `UWRules.withStandardOpex` in `js/underwritten/uw-rules.js`.
+
+## Buy Boxes page (`buybox.html`, 2026-12-01)
+
+Presents and tests the two buy boxes in `../BuyBox-Island Park.docx`, in this order: **Buy Box 1, Couples Retreat (1–2BR)**, then **Buy Box 2, Large Houses (4BR+)**. The .docx lists the 4BR+ box first.
+
+Page parts:
+- **The buy-box document:** collapsible, rendered from the .docx by `scripts/docx_to_html.py`. It keeps both tables, merged cells, shading, bullets and all 53 links, and copies the file to `assets/buybox/BuyBox-Island-Park.docx` for download. Reading notes list the file's copy-paste issues (the 2BR "Cabin" in the 4BR+ design list, two "Wooden6" labels, the Google-redirect Chalet5 link, MapLink without a link).
+- **Overview**, then for each box the same eight parts: revenue (strip chart per bedroom size with the document's target bands), design (the document's references with photos, grouped by what the photos show), amenities (within-size comparisons plus the upgrade costs budgeted in the sheets), outdoor space, location (Leaflet map with filters, hotspots, references and underwritten targets), guests (trip tags plus review text), financials (underwriting sheets, break-even revenue, the 20% screen) and risks.
+- **Justification** and a short regulations block that points to Section 6.
+
+Rebuild:
+1. `python scripts/build_underwritten.py` first if the underwriting sheets or listings changed (it writes `data/comps.json` and `data/underwritten.json`).
+2. `python scripts/build_buybox.py` (str env) writes `js/buybox_data.js` and resizes the chosen reference photos into `assets/buybox/photos/`.
+3. `python scripts/docx_to_html.py` re-renders the document block between the `BUYBOX-DOC` markers in `buybox.html`.
+
+Inputs outside this repo (in `../research/buybox/`, not published): the 24 most recent Airbnb reviews of each 1–2BR and 4BR+ listing (`reviews/`, collected 2026-12-01 with `fetch_reviews.js`, headless Chrome), and up to 16 photos per design reference (`ref_photos/`, from each listing's page). Only aggregate review counts reach the page.
+
+Findings worth knowing before editing the page:
+- The Couples Retreat's $70k revenue floor is the 94th percentile of 1–2BRs (4 of 66 homes; 3 of them are the document's own references).
+- Sheets 107, 108, 110 and 111 say 4 BR / 3 BA (projected), but their comps are the nine 1–2BR couples cabins and their revenue cases fit Buy Box 1, so the page shows them there with a "confirm bedrooms" flag. Sheets 111 and 117 have no down payment (financed at 100%). Sheet 107 is on N Pinehaven Dr; the document names Pinehaven as rental-restricted.
+- Break-even revenue on the page is each sheet's own numbers solved for zero cash flow, with OPEX taken as linear between its low and mid cases.
+- Amenity flags miss some features: the Cabin reference's hot tub, Wooden's sauna and Chalet1's theater are in their listing text only (marked * on the cards).
