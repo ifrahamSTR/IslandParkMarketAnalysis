@@ -556,6 +556,22 @@ check(await page.locator("#uw-card-" + pid).isVisible(), "the target's card rend
   check(seen && /5,000/.test(seen[L2.comps.col + 1]) && seen[L2.comps.col + 2] === "7" && seen[L2.comps.col + 14] === "edited from the sheet", "Download UW CSV carries the edited comp row");
 }
 
+// An underwritten sheet whose CSV has its comps out of order with blank rows between (file 122): the Sheet tab shows
+// them filled-first, revenue high to low.
+{
+  const sp = "232863712";
+  await ev((sp) => { UW.ui.cardTab[sp] = "sheet"; UW.ui.expanded.add(sp); UW.cardsApi.renderCard(sp); }, sp);
+  await page.waitForTimeout(800);
+  const rows = await ev((sp) => {
+    const tr = [...document.querySelectorAll("#uw-card-" + sp + " tr")].filter((t) => t.querySelector('input[data-sh="comp"][data-k="0"]'));
+    return tr.map((t) => [t.querySelector('[data-k="0"]').value.trim(), +t.querySelector('[data-k="1"]').value.replace(/[$,\s]/g, "") || 0]);
+  }, sp);
+  const filled = rows.filter((r) => r[0]), firstBlank = rows.findIndex((r) => !r[0]);
+  check(filled.length >= 3 && (firstBlank < 0 || rows.slice(firstBlank).every((r) => !r[0])) && filled.every((r, i) => !i || r[1] <= filled[i - 1][1]),
+    "file 122's Sheet tab shows its " + filled.length + " comps filled-first, revenue high to low (the CSV has them out of order with gaps): " + filled.map((r) => r[1]).join(", "));
+  await ev((sp) => { UW.ui.expanded.delete(sp); UW.cardsApi.renderCard(sp); }, sp);
+}
+
 console.log("\n6. LAYERS, LINKS, PHONE\n");
 await ev(() => { UW.ui.colorBy = "loc"; UW.mapApi.refresh(); });
 const legend = await ev(() => document.querySelector(".uw-legend").textContent);
