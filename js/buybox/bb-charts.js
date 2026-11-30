@@ -63,12 +63,12 @@ BBX.bindTips = function (svg, lookup) {
 
 BBX.listingTip = function (p) {
   const P = BBX.PERF[p.perf];
-  return '<div class="bbx-tip__t">' + BBX.esc(p.t) + "</div>" +
+  return '<div class="bbx-tip__t">' + BBX.esc(BBX.displayName ? BBX.displayName(p) : p.t) + "</div>" +
     '<div class="bbx-tip__r"><strong>' + BBX.money(p.rev) + "</strong> revenue potential</div>" +
     '<div class="bbx-tip__r">' + BBX.money(p.adr) + " ADR · " + p.occ + "% occupancy</div>" +
     '<div class="bbx-tip__r">' + p.br + " BR · " + p.ba + " BA · sleeps " + p.sl + "</div>" +
     '<div class="bbx-tip__r"><span class="bbx-dot" style="--c:' + P.color + '"></span>' + P.label + " (" + BBX.x(p.vs) + " its size’s median)</div>" +
-    (p.ref ? '<div class="bbx-tip__ref">DOCX design reference: ' + BBX.esc(p.ref) + "</div>" : "");
+    (p.ref ? '<div class="bbx-tip__ref">Document reference (DOCX “' + BBX.esc(p.docLabel || "") + "”)</div>" : "");
 };
 
 function svgEl(tag, attrs, text) {
@@ -163,7 +163,7 @@ window.addEventListener("resize", () => { clearTimeout(_rz); _rz = setTimeout(()
 
 BBX.perfLegend = function (extra) {
   return '<div class="bbx-legend">' + Object.values(BBX.PERF).map((p) => '<span><span class="bbx-dot" style="--c:' + p.color + '"></span>' + p.label + "</span>").join("") +
-    '<span><span class="bbx-dot bbx-dot--ref"></span>DOCX design reference</span>' + (extra || "") + "</div>";
+    '<span><span class="bbx-dot bbx-dot--ref"></span>Document reference</span>' + (extra || "") + "</div>";
 };
 
 // ---------------------------------------------------------------------------

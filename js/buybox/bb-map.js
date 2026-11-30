@@ -22,8 +22,10 @@
     const fl = p.f.filter((f) => ["hot_tub", "fire_pit", "outdoor_dining_area", "sauna", "game_room", "pool_table", "pickleball", "lake_access", "waterfront"].includes(f))
       .map((f) => BB.flagLabel[f].replace(" (listed)", "")).join(" · ");
     return '<div class="bbx-pop">' +
-      (p.ref ? '<div class="bbx-pop__ref">DOCX design reference · ' + BBX.esc(p.ref) + "</div>" : "") +
-      '<a class="bbx-pop__t" href="https://www.airbnb.com/rooms/' + p.id + '" target="_blank" rel="noopener">' + BBX.esc(p.t) + " ↗</a>" +
+      (p.ref ? '<div class="bbx-pop__ref">Document reference · DOCX “' + BBX.esc(p.docLabel) + "”</div>" : "") +
+      '<a class="bbx-pop__t" href="https://www.airbnb.com/rooms/' + p.id + '" target="_blank" rel="noopener">' + BBX.esc(BBX.displayName(p)) + " ↗</a>" +
+      (p.ref ? '<div class="bbx-pop__muted">' + BBX.esc(BBC.names[p.id].desc) + "</div>" : "") +
+      (BB.look[p.id] && BB.look[p.id].style !== "unclassified" ? '<div class="bbx-pop__muted">Photos: ' + BBX.STYLE[BB.look[p.id].style].label.toLowerCase() + (BB.look[p.id].finish ? ", " + BBX.FINISH[BB.look[p.id].finish].toLowerCase() : "") + "</div>" : "") +
       '<div class="bbx-pop__rev"><strong>' + BBX.money(p.rev) + "</strong> revenue potential</div>" +
       "<div>" + BBX.money(p.adr) + " ADR · " + p.occ + "% occupancy</div>" +
       "<div>" + p.br + " BR · " + p.ba + " BA · sleeps " + p.sl + "</div>" +

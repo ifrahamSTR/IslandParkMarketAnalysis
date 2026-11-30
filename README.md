@@ -105,3 +105,26 @@ Findings worth knowing before editing the page:
 - Sheets 107, 108, 110 and 111 say 4 BR / 3 BA (projected), but their comps are the nine 1–2BR couples cabins and their revenue cases fit Buy Box 1, so the page shows them there with a "confirm bedrooms" flag. Sheets 111 and 117 have no down payment (financed at 100%). Sheet 107 is on N Pinehaven Dr; the document names Pinehaven as rental-restricted.
 - Break-even revenue on the page is each sheet's own numbers solved for zero cash flow, with OPEX taken as linear between its low and mid cases.
 - Amenity flags miss some features: the Cabin reference's hot tub, Wooden's sauna and Chalet1's theater are in their listing text only (marked * on the cards).
+
+### Buy Boxes page, 2026-12-02 revision
+
+Each box now has seven parts: revenue, design and features, amenities and outdoor space, location, guests, financials, risks.
+- **Large Houses revenue ladder** (`js/buybox/bb-ladder.js`). It shows every 4BR+ home in Cleaned_Data (108) in $10k bands, with chalets beside other cabins and houses. There is a 4BR / 5BR+ filter, a document-references-only filter, and the document's revenue targets as tags. Each band opens to photo cards with revenue, BR/BA, sleeps, interior finish, listed amenities and the Airbnb link. A level table sums up each band. This replaces the 4BR+ strip chart and the 13 large reference cards; the references now appear in one compact table that links to their ladder bands.
+- **Building style and interior finish** were judged by eye from each listing's first 8 Airbnb photos, for all 174 1–2BR and 4BR+ homes. The rules are in `../research/buybox/look_raw.py` and the result in `look.json`.
+  - Chalet means a dominant steep front gable, usually glazed.
+  - Homes whose photos don't show the building are left unclassified, not guessed.
+  - Four listings return 404 on Airbnb (2026-12-01) and are marked as removed.
+- **Reference names:** the 18 document references go by their hosts' property names (for example Chalet1 = Isle Haven, Wooden2 = The Copper Cowboy). The DOCX label stays as a tag. The names live in `BBC.names` in `js/buybox/bb-content.js` and are used by the cards, ladder, maps, chart tooltips and tables. The .docx itself is unchanged.
+- **Design and features:**
+  - a chalet-vs-other comparison with location, finish and bathrooms shown beside it;
+  - "buy it / fix it / add it" feature references with photos;
+  - achievable comps: ordinary or dated homes in the top quarter for their size.
+- **Amenity library:** photos from 1,200px originals, saved at 800px, of each amenity from basic to premium. Every photo was checked by eye. They are merged into the amenity section, which replaces the separate outdoor section.
+
+Research files (in `../research/buybox/`, not published):
+- `thumbs/<id>/` (first 8 photos, `all_urls.json`);
+- `look.json`;
+- `amenity_library.json` with `library_spec.py`;
+- `feature_photos.json` with `feature_spec.py`.
+
+`build_buybox.py` reads them and saves the used photos to `assets/buybox/ladder/` (640px) and `assets/buybox/amen/` (800px). Photos are lazy-loaded on the page.

@@ -119,6 +119,8 @@ def export_photos():
         for label, rid, _, picks in lst:
             out[rid] = {}
             for role, k in picks:
+                if box == "bb2" or role == "out":
+                    continue  # 4BR+ references show in the ladder; outdoor shots now come from the amenity library
                 src = RESEARCH / "ref_photos" / rid / f"{k:02d}.jpg"
                 dst = PHOTO_OUT / f"{rid}-{role}.jpg"
                 if not dst.exists():
@@ -518,9 +520,152 @@ for key, rx in [("aframe", r"a-?\s?frame"), ("lodge", r"\blodge\b"), ("cabin", r
         title_words[key + "_" + box] = {"n": int(m.sum()), **({"median": r0(d.loc[m, "Revenue Potential"].median()), "idx": r1(d.loc[m, "idx"].median(), 2),
                                        "top": int(d.loc[m, "perf"].isin(["exc", "comp"]).sum()), "henrys": int((d.loc[m, "Area"] == "Henrys Lake").sum())} if m.sum() else {})}
 
+
+# ---------------------------------------------------------------------------
+# Appearance of every 1-2BR and 4BR+ home (research/buybox/look.json, classified
+# by eye from each listing's first 8 photos, 2026-12-01) and the photos the page
+# uses for the 4BR+ ladder, the value-add comps and the amenity library.
+#   style: chalet | other | unclassified     sub: C chalet, L log/timber cabin,
+#   H house, A A-frame/arched, U unknown      finish: dated | standard | updated
+# ---------------------------------------------------------------------------
+LOOK_SRC = RESEARCH / "look.json"
+THUMBS = RESEARCH / "thumbs"
+LADDER_OUT = WEB / "assets" / "buybox" / "ladder"
+AMEN_OUT = WEB / "assets" / "buybox" / "amen"
+UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+
+
+def photo_url(rid, k):
+    return json.loads((THUMBS / rid / "all_urls.json").read_text())[k]
+
+
+def fetch_photo(rid, k, dst, width):
+    """Save listing photo k (index into all_urls.json) resized to width, once."""
+    import urllib.request
+    from io import BytesIO
+    from PIL import Image
+    if dst.exists():
+        return
+    raw = urllib.request.urlopen(urllib.request.Request(photo_url(rid, k) + "?im_w=1200", headers={"User-Agent": UA}), timeout=30).read()
+    im = Image.open(BytesIO(raw)).convert("RGB")
+    im.thumbnail((width, width))
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    im.save(dst, "JPEG", quality=72, optimize=True, progressive=True)
+
+
+look_raw = json.loads(LOOK_SRC.read_text()) if LOOK_SRC.exists() else {}
+seg_ids = set(df.loc[df.box != "none", "rid"])
+look = {}
+for rid in seg_ids:
+    c = look_raw.get(rid)
+    if not c:
+        look[rid] = {"style": "unclassified", "sub": "U"}
+        continue
+    sub = c["s"]
+    look[rid] = {"style": "chalet" if sub == "C" else "unclassified" if sub == "U" else "other", "sub": sub,
+                 "finish": {"D": "dated", "S": "standard", "U": "updated"}.get(c.get("f")), "note": c.get("n") or None}
+    if c.get("gone"):
+        look[rid]["gone"] = True
+df["style"] = df["rid"].map(lambda r: look.get(r, {}).get("style"))
+df["finish"] = df["rid"].map(lambda r: look.get(r, {}).get("finish"))
+
+# value-add comps: top 25% for their size, ordinary or dated finish, not a chalet,
+# not listed as waterfront (photos and flags, not price: acquisition cost is unknown)
+df["sub"] = df["rid"].map(lambda r: look.get(r, {}).get("sub"))
+va = df[(df.box != "none") & df.perf.isin(["exc", "comp"]) & df.finish.isin(["dated", "standard"]) & df["sub"].isin(["L", "H"]) & (df.f_waterfront == 0)]
+value_add = {b: va[va.box == b].sort_values("idx", ascending=False)["rid"].tolist() for b in ["bb1", "bb2"]}
+
+# photos: exterior for every 4BR+ home (ladder) and exterior + interior for the value-add comps
+for rid, c in look_raw.items():
+    if rid not in seg_ids:
+        continue
+    box = df.loc[df.rid == rid, "box"].iloc[0]
+    want = []
+    if c.get("e") is not None and (box == "bb2" or rid in value_add["bb1"]):
+        want.append(("ext", c["e"]))
+    if c.get("i") is not None and (rid in value_add["bb1"] or rid in value_add["bb2"]):
+        want.append(("int", c["i"]))
+    for role, k in want:
+        dst = LADDER_OUT / f"{rid}-{role}.jpg"
+        fetch_photo(rid, k, dst, 640)
+        look[rid][role] = f"assets/buybox/ladder/{rid}-{role}.jpg"
+
+# Amenity library (research/buybox/amenity_library.json): photos checked by eye
+lib_raw = json.loads((RESEARCH / "amenity_library.json").read_text()) if (RESEARCH / "amenity_library.json").exists() else {}
+library = {}
+for box, groups in lib_raw.items():
+    out_groups = []
+    for g in groups:
+        shots = []
+        for sh in g["shots"]:
+            rid, k = sh["id"], sh["k"]
+            dst = AMEN_OUT / f"{rid}-{k}.jpg"
+            fetch_photo(rid, k, dst, 800)
+            l = df[df.rid == rid].iloc[0]
+            shots.append({**sh, "src": f"assets/buybox/amen/{rid}-{k}.jpg", "rev": r0(l["Revenue Potential"]), "br": int(l.bedN), "sl": int(l.Sleeps),
+                          "perf": l.perf, "title": l["Listing_Title"]})
+        out_groups.append({**g, "shots": shots})
+    library[box] = out_groups
+
+# Feature reference photos (research/buybox/feature_photos.json, checked by eye)
+feat_photos = {}
+for key, fp in (json.loads((RESEARCH / "feature_photos.json").read_text()) if (RESEARCH / "feature_photos.json").exists() else {}).items():
+    dst = AMEN_OUT / f"{fp['id']}-{fp['k']}.jpg"
+    fetch_photo(fp["id"], fp["k"], dst, 800)
+    l = df[df.rid == fp["id"]].iloc[0]
+    feat_photos[key] = {**fp, "src": f"assets/buybox/amen/{fp['id']}-{fp['k']}.jpg", "rev": r0(l["Revenue Potential"]), "br": int(l.bedN), "title": l["Listing_Title"]}
+
+# Levels of the 4BR+ ladder: what homes at each revenue level have in common
+def level_profile(d):
+    if not len(d):
+        return {"n": 0}
+    return {"n": int(len(d)), "chalet": int((d["style"] == "chalet").sum()), "other": int((d["style"] == "other").sum()), "unclassified": int((d["style"] == "unclassified").sum()),
+            "sleeps": r1(d.Sleeps.median()), "baths": r1(d.Baths.median()), "baths25": r1(100 * (d.Baths >= 2.5).mean(), 0),
+            "hot_tub": r1(100 * d.f_hot_tub.mean(), 0), "game_room": r1(100 * d.f_game_room.mean(), 0), "sauna": r1(100 * d.f_sauna.mean(), 0),
+            "hotspot": r1(100 * d.hot.notna().mean(), 0), "henrys": r1(100 * (d.Area == "Henrys Lake").mean(), 0), "near": r1(100 * (d["loc"] == "Under 25 km").mean(), 0),
+            "dated": r1(100 * (d.finish == "dated").mean(), 0), "updated": r1(100 * (d.finish == "updated").mean(), 0),
+            "reviews": r0(d.Reviews.median()), "rating": r1(d.Ratings.median(), 2), "five": int((d.bedN >= 5).sum())}
+
+
+LEVELS = [("Under $80k", 0, 80000), ("$80–100k", 80000, 100000), ("$100–120k", 100000, 120000), ("$120–150k", 120000, 150000), ("$150k+", 150000, 1e9)]
+levels = [{"label": lab, "lo": lo, "hi": None if hi > 1e8 else hi, **level_profile(bb2[(bb2["Revenue Potential"] >= lo) & (bb2["Revenue Potential"] < hi)].assign(
+    style=lambda x: x.rid.map(lambda r: look[r]["style"]), finish=lambda x: x.rid.map(lambda r: look[r].get("finish"))))} for lab, lo, hi in LEVELS]
+
+# Chalet vs other, with the confounders side by side
+b2 = df[df.box == "bb2"]
+def grp_stats(d):
+    return {**block(d), "henrys": r1(100 * (d.hot == "henrys").mean(), 0), "anyHot": r1(100 * d.hot.notna().mean(), 0), "near": r1(100 * (d["loc"] == "Under 25 km").mean(), 0),
+            "baths25": r1(100 * (d.Baths >= 2.5).mean(), 0), "five": r1(100 * (d.bedN >= 5).mean(), 0), "updated": r1(100 * (d.finish == "updated").mean(), 0),
+            "dated": r1(100 * (d.finish == "dated").mean(), 0), "game_room": r1(100 * d.f_game_room.mean(), 0), "sauna": r1(100 * d.f_sauna.mean(), 0),
+            "reviews": r0(d.Reviews.median())}
+cmp_style = {}
+for s in ["chalet", "other", "unclassified"]:
+    d = b2[b2["style"] == s]
+    cmp_style[s] = {"all": grp_stats(d), "noHenrysHot": grp_stats(d[d.hot != "henrys"]),
+                    "updatedOnly": grp_stats(d[d.finish == "updated"]),
+                    "by": {k: grp_stats(x) for k, x in [("4BR", d[d.bedN == 4]), ("5BR+", d[d.bedN >= 5])]}}
+# ordinary-looking homes (log cabins and houses with standard or dated interiors) by location
+def mini(d):
+    return {"n": int(len(d)), "idx": r1(d["idx"].median(), 2) if len(d) else None, "top": int(d.perf.isin(["exc", "comp"]).sum()), "max": r0(d["Revenue Potential"].max()) if len(d) else None}
+ordinary = df[(df.box != "none") & df["sub"].isin(["L", "H"]) & df.finish.isin(["dated", "standard"])]
+prime = (ordinary.Area == "Henrys Lake") | ordinary.hot.notna()
+va_stats = {b: {"all": mini(ordinary[ordinary.box == b]), "prime": mini(ordinary[(ordinary.box == b) & prime]), "rest": mini(ordinary[(ordinary.box == b) & ~prime])} for b in ["bb1", "bb2"]}
+# what the underwriting sheets' comps look like
+uw_comp_look = {}
+for b in ["bb1", "bb2"]:
+    ids = sorted({i for u in uw_rows if u["box"] == b for i in u["compIds"]})
+    lk = [look[i] for i in ids if i in look and look[i]["style"] != "unclassified"]
+    uw_comp_look[b] = {"n": len(ids), "classified": len(lk), "updated": sum(x.get("finish") == "updated" for x in lk), "chalet": sum(x["style"] == "chalet" for x in lk),
+                       "dated": sum(x.get("finish") == "dated" for x in lk)}
+look_summary = {b: {s: int(((df.box == b) & (df["style"] == s)).sum()) for s in ["chalet", "other", "unclassified"]} for b in ["bb1", "bb2"]}
+finish_summary = {b: {f: int(((df.box == b) & (df.finish == f)).sum()) for f in ["dated", "standard", "updated"]} for b in ["bb1", "bb2"]}
+finish_perf = {b: {f: grp_stats(df[(df.box == b) & (df.finish == f)]) for f in ["dated", "standard", "updated"]} for b in ["bb1", "bb2"]}
+
 # ---------------------------------------------------------------------------
 data = {
     "upgrades": upg, "titleWords": title_words,
+    "look": {r: v for r, v in look.items()}, "lookSummary": look_summary, "finishSummary": finish_summary, "finishPerf": finish_perf,
+    "valueAdd": value_add, "library": library, "levels": levels, "styleCmp": cmp_style, "vaStats": va_stats, "uwCompLook": uw_comp_look, "featPhotos": feat_photos,
     "generated": pd.Timestamp.now().strftime("%Y-%m-%d"), "snapshot": mc.SNAPSHOT, "n": int(len(df)),
     "market": {"median": r0(df["Revenue Potential"].median()), "p75": r0(P75), "p90": r0(P90)},
     "sizeCuts": {k: {kk: r0(vv) for kk, vv in v.items()} for k, v in q.to_dict("index").items()},

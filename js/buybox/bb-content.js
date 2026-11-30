@@ -85,38 +85,32 @@ BBC.refNotes = {
   "1131980013539849853": "A knotty-pine lodge with elk mounts, a tall great room, a loft game area and a covered hot tub on the porch. 6 BR, sleeps 16.",
   "1328357687217911280": "A log lodge on an open lot: log-bench fire circle, loft bunks, air hockey and foosball, and community boat-launch access.",
 };
-// Observed design families for the 4BR+ references (from the photos)
-BBC.families = [
-  { key: "glass", name: "Glass-gable chalets", ids: ["1308831338509192757", "1209589373692476222", "1006249101336097778", "41416486", "1347633868263928058"],
-    what: "A full-height wall of windows in the gable, a vaulted great room, wraparound or covered decks." },
-  { key: "contemp", name: "Contemporary rustic", ids: ["1360229287648381683", "1282760066224860313", "1148735702998338539", "993498950997629635", "1433658370676011227"],
-    what: "Dark siding or stone outside; painted walls with timber-beam or wood ceilings and modern kitchens inside." },
-  { key: "log", name: "Traditional log and knotty pine", ids: ["1087149335418871030", "1131980013539849853", "1328357687217911280"],
-    what: "Log or knotty-pine walls, stone fireplaces, lofts over the great room." },
-];
 // Amenities the listing's own title or description shows but its data flags miss (checked 2026-12-01)
 BBC.pageAmen = { "27140328": ["hot_tub"], "1265229442245816443": ["sauna"], "1308831338509192757": ["movie_theater"] };
-BBC.refAlias = { "1131980013539849853": "Wooden6 (a)", "1328357687217911280": "Wooden6 (b)" };
-
-// Outdoor photos used once, in the Backyard sections (not repeated in the design cards)
-BBC.outdoor = {
-  bb1: [
-    ["1360076435500745082", "Hot tub on a covered porch, lit for night photos"],
-    ["1308260996569139600", "Hot tub under its own roofed pavilion with string lights"],
-    ["51231528", "Picnic table and umbrella on a flat patch under the trees"],
-    ["1265229442245816443", "Barrel sauna on the deck"],
-    ["27140328", "Hot tub on the deck, close to the door, usable in snow"],
-  ],
-  bb2: [
-    ["1308831338509192757", "Outdoor pickleball court on the cleared lot"],
-    ["1209589373692476222", "Turf sport court below a wraparound deck"],
-    ["41416486", "Barrel sauna on the main deck"],
-    ["1360229287648381683", "Barrel sauna with a view window"],
-    ["1282760066224860313", "Fire circle with log benches for a large group"],
-    ["1148735702998338539", "One pavilion for the hot tub and barrel sauna"],
-    ["993498950997629635", "Fire pit ringed by lounge seating"],
-  ],
+// Names for the document's references: the property name the host uses in the listing
+// description (or a descriptive one where the listing has none) plus what the photos show.
+// The DOCX label stays visible as a small tag for traceability.
+BBC.names = {
+  "1360076435500745082": { name: "Buttercup", short: "Buttercup", desc: "Mid-century arched (gothic-arch) cabin" },
+  "1308260996569139600": { name: "Last Chance Hideaway", short: "Last Chance Hideaway", desc: "True A-frame in the pines" },
+  "51231528": { name: "Balsam Cabin", short: "Balsam", desc: "Two-storey A-frame hybrid with stacked decks" },
+  "1265229442245816443": { name: "Handcrafted Log Cabin, Henrys Lake", short: "Henrys Lake Log Cabin", desc: "Traditional log cabin with covered porch and barrel sauna" },
+  "27140328": { name: "Uncle Tom’s Cabin", short: "Uncle Tom’s", desc: "Classic log cabin on a private acre, dated rustic interior" },
+  "1308831338509192757": { name: "Isle Haven", short: "Isle Haven", desc: "New-build glass-gable chalet with pickleball court" },
+  "1209589373692476222": { name: "Midnight Pines", short: "Midnight Pines", desc: "Modern black glass-gable chalet with turf sport court" },
+  "1006249101336097778": { name: "Bison Creek Lodge", short: "Bison Creek", desc: "Timber glass-gable lodge, Henrys Lake east" },
+  "41416486": { name: "Imperial Elk Lodge", short: "Imperial Elk", desc: "Full-log glass-gable chalet with barrel sauna" },
+  "1360229287648381683": { name: "Wild Skies Lodge", short: "Wild Skies", desc: "Contemporary rustic chalet with valley views" },
+  "1347633868263928058": { name: "Legacy Pine Lodge", short: "Legacy Pine", desc: "Dark-timber gable chalet with wraparound porch" },
+  "1087149335418871030": { name: "Mountain Ranch", short: "Mountain Ranch", desc: "Timber-and-stone log lodge with mountain views" },
+  "1282760066224860313": { name: "The Copper Cowboy", short: "Copper Cowboy", desc: "Contemporary rustic lodge with private dock" },
+  "1148735702998338539": { name: "Timber & Tin", short: "Timber & Tin", desc: "Stone-and-timber cabin with garage game room" },
+  "993498950997629635": { name: "Moody Moose Manor", short: "Moody Moose", desc: "Dark contemporary cabin with sauna and arcade" },
+  "1433658370676011227": { name: "Big Pine Lodge", short: "Big Pine", desc: "New craftsman-style cabin with timber beams" },
+  "1131980013539849853": { name: "Mack’s Inn Game-Loft Lodge", short: "Mack’s Inn Lodge", desc: "Renovated knotty-pine log lodge with game loft" },
+  "1328357687217911280": { name: "Lakeview Lodge", short: "Lakeview Lodge", desc: "Log lodge on an open lot near the reservoir" },
 };
+BBC.refAlias = { "1131980013539849853": "Wooden6 (a)", "1328357687217911280": "Wooden6 (b)" };
 
 // ---------------------------------------------------------------------------
 // Amenity verdicts (role from the DOCX + what the segment data shows)
@@ -175,4 +169,100 @@ BBC.loc2 = {
   macks: { doc: "Alternative", read: () => "Typical for 4BRs (" + X(area2("4BR", "macks").idx) + "), below for 5BR+ (" + X(area2("5BR+", "macks").idx) + "). Buy only on price." },
   reservoir: { doc: "Secondary (pockets)", read: () => "Two different markets. 5BR+ inside the south-shore and northeast-arm hotspots: " + X(SEG2.reservoirSplit["5BR+"].inHot.idx) + " (" + SEG2.reservoirSplit["5BR+"].inHot.n + "); elsewhere " + X(SEG2.reservoirSplit["5BR+"].rest.idx) + " (" + SEG2.reservoirSplit["5BR+"].rest.n + ", none in the top 25%). 4BRs are below typical across the area (" + X(area2("4BR", "reservoir").idx) + ")." },
   lastchance: { doc: "Low priority", read: () => "Only " + area2("all", "lastchance").n + " 4BR+ homes and none in the market’s top 10%." },
+};
+
+// ---------------------------------------------------------------------------
+// Buy it / fix it / add it. Photos: BB.featPhotos (checked by eye); figures from BB.
+// ---------------------------------------------------------------------------
+const FP = (k) => BB.featPhotos[k] || {};
+const fpSrc = (k) => { const f = FP(k); return f.id ? "Photo: " + ((BBC.names[f.id] || {}).name || f.title) + ", " + K(f.rev) : ""; };
+const cost = (k, extra) => (UPG[k] ? " <b>" + upg(k) + "</b> in " + UPG[k].n + " sheet" + (UPG[k].n > 1 ? "s" : "") + (extra ? ", " + extra : "") + "." : "");
+BBC.features = {
+  bb1: {
+    acquire: [
+      { t: "A second bathroom or room for 5–6", img: FP("bb1_bunks").src, cap: FP("bb1_bunks").cap, src: fpSrc("bb1_bunks"),
+        d: () => " 1–2BRs with 2+ baths earn " + X(SEG1.baths[2].idx) + " their size’s median (" + SEG1.baths[2].n + " homes) against " + X(SEG1.baths[0].idx) + " with one; sleeping 5–6 earns " + X(SEG1.sleeps[2].idx) + "." },
+      { t: "A character shell: A-frame, arch or log", img: FP("bb1_tall").src, cap: FP("bb1_tall").cap, src: fpSrc("bb1_tall"),
+        d: () => " The roofline and tall wood-lined room can’t be added later. Only " + BB.titleWords.aframe_bb1.n + " listings call themselves A-frames, so treat it as a design choice, not a proven premium." },
+      { t: "A private wooded lot close to the park", img: FP("bb1_lot").src, cap: FP("bb1_lot").cap, src: fpSrc("bb1_lot"),
+        d: () => " For 2BRs, distance pays: " + X(loc(SEG1.locs["2BR"], "Under 25 km").idx) + " under 25 km against " + X(loc(SEG1.locs["2BR"], "35 km+").idx) + " beyond 35 km. Quiet and privacy come up in " + PCT(BB.reviews.groups.bb1.mention.quiet) + " of reviews." },
+    ],
+    improve: [
+      { t: "A dated interior is not the problem at this size", img: FP("bb1_dated").src, cap: FP("bb1_dated").cap, src: fpSrc("bb1_dated"),
+        d: () => " Dated, standard and updated 1–2BR interiors all earn about their size’s median (" + X(BB.finishPerf.bb1.dated.idx) + ", " + X(BB.finishPerf.bb1.standard.idx) + ", " + X(BB.finishPerf.bb1.updated.idx) + "). Clean and warm is enough; save the renovation budget for the outdoor package." },
+      { t: "One strong theme carries a small room", img: FP("bb1_theme").src, cap: FP("bb1_theme").cap, src: fpSrc("bb1_theme"),
+        d: () => " Buttercup (" + K(ptById("1360076435500745082").rev) + ", the best 1–2BR) is styled around a retro fireplace and string lights: furnishing and lighting, not structure." },
+    ],
+    add: [
+      { t: "Hot tub", d: () => cost("hot_tub", "$20k with deck reinforcement") },
+      { t: "Fire pit with seating", d: () => cost("fire_pit") },
+      { t: "Outdoor dining and string lights", d: () => cost("outdoor_dining_area") + cost("lights").replace(" <b>", " Lights <b>") },
+      { t: "Bunks or a pack ’n play for small families", d: () => cost("bunks") },
+      { t: "Sauna (optional at this size)", d: () => cost("sauna") },
+    ],
+  },
+  bb2: {
+    acquire: [
+      { t: "Bedrooms with 2.5+ baths", d: () => " 4BRs with 2.5+ baths earn " + X(SEG2.bathSpec.by["4BR"].in.idx) + " their size’s median against " + X(SEG2.bathSpec.by["4BR"].out.idx) + "; none of the " + SEG2.bathSpec.out.n + " 4BR+ homes with fewer is in the top 10%. Adding a bathroom is a renovation, so buy it." },
+      { t: "A great room and table for everyone", img: FP("bb2_great").src, cap: FP("bb2_great").cap, src: fpSrc("bb2_great"),
+        d: () => " Every home from $120k up has one open room that seats the whole group; space and sleeping come up in " + PCT(BB.reviews.groups.bb2.mention.space) + " of 4BR+ reviews." },
+      { t: "A chalet shell: worth something at 4BR only", img: FP("bb2_chalet").src, cap: FP("bb2_chalet").cap, src: fpSrc("bb2_chalet"),
+        d: () => " At 4BR chalets earn " + X(BB.styleCmp.chalet.by["4BR"].idx) + " against " + X(BB.styleCmp.other.by["4BR"].idx) + "; at 5BR+ " + X(BB.styleCmp.chalet.by["5BR+"].idx) + " against " + X(BB.styleCmp.other.by["5BR+"].idx) + " (see the comparison above)." },
+      { t: "A garage, basement or loft to convert", img: FP("bb2_garage").src, cap: FP("bb2_garage").cap, src: fpSrc("bb2_garage"),
+        d: () => " The cheapest route to a game room or bunk space; the sheets budget " + upg("game_room") + " for conversions." },
+      { t: "A flat lot with parking", img: FP("bb2_lot").src, cap: FP("bb2_lot").cap, src: fpSrc("bb2_lot"),
+        d: () => " Room for several vehicles, boats and snowmobile trailers (document), and for lawn games." },
+    ],
+    improve: [
+      { t: "Interior finish: the biggest cosmetic lever", img: FP("bb2_dated").src, cap: FP("bb2_dated").cap, src: fpSrc("bb2_dated"),
+        d: () => " Updated 4BR+ interiors earn " + X(BB.finishPerf.bb2.updated.idx) + " their size’s median (" + BB.finishPerf.bb2.updated.n + " homes, " + PCT(BB.finishPerf.bb2.updated.topShare) + " in the top quarter) against " + X(BB.finishPerf.bb2.dated.idx) + " for dated ones (" + BB.finishPerf.bb2.dated.n + ")." },
+      { t: "Kitchen refresh", img: FP("bb2_kitchen").src, cap: FP("bb2_kitchen").cap, src: fpSrc("bb2_kitchen"),
+        d: () => " Oak cabinets and white appliances are what “dated” mostly means here; the sheets budget $25k for kitchen renovations." },
+      { t: "Same bones, updated", img: FP("bb2_updated").src, cap: FP("bb2_updated").cap, src: fpSrc("bb2_updated"),
+        d: () => " A log-cabin vocabulary with new furniture, lighting and a styled fireplace: furnishing lines run $50–80k in the sheets." },
+    ],
+    add: [
+      { t: "Hot tub", d: () => cost("hot_tub", "$20k with deck reinforcement") },
+      { t: "Sauna (strongest 4BR signal)", d: () => cost("sauna") },
+      { t: "Game room conversion", d: () => cost("game_room") },
+      { t: "Bunk beds", d: () => cost("bunks") },
+      { t: "Pool table", d: () => cost("pool_table") },
+      { t: "Fire pit, outdoor dining, string lights", d: () => cost("fire_pit") + cost("outdoor_dining_area").replace(" <b>", " Dining <b>") },
+    ],
+  },
+};
+function ptById(id) { return BB.points.find((p) => p.id === id) || {}; }
+
+// ---------------------------------------------------------------------------
+// Reads for the ladder, the chalet comparison and the value-add comps
+// ---------------------------------------------------------------------------
+BBC.levelsRead = () => {
+  const L = BB.levels, lv = (lab) => L.find((x) => x.label === lab);
+  const a = lv("$80–100k"), b = lv("$100–120k"), c = lv("$120–150k"), d = lv("$150k+"), u = lv("Under $80k");
+  return "<p><strong>$80–100k</strong> (" + a.n + " homes) is mostly ordinary log cabins and houses (" + a.other + " against " + a.chalet + " chalets) sleeping about " + a.sleeps + ", with a hot tub in " + PCT(a.hot_tub) + " and almost nothing in a hotspot (" + PCT(a.hotspot) + "). This is the document’s traditional 4BR: a clean, standard house is enough.</p>" +
+    "<p><strong>$100–120k</strong> (" + b.n + "): capacity and bathrooms separate it from $80k, not architecture. Median sleeps rise to " + b.sleeps + ", " + PCT(b.baths25) + " have 2.5+ baths, " + b.five + " of " + b.n + " are 5BR+, and chalets are still a minority (" + b.chalet + ").</p>" +
+    "<p><strong>$120–150k</strong> (" + c.n + "): game rooms (" + PCT(c.game_room) + ") and updated interiors (" + PCT(c.updated) + ") become the norm, and location starts to matter: " + PCT(c.hotspot) + " sit in a revenue hotspot.</p>" +
+    "<p><strong>$150k+</strong> (" + d.n + "): everything at once. Every home has 2.5+ baths and a hot tub, " + PCT(d.updated) + " have updated interiors and " + PCT(d.hotspot) + " are in a hotspot. Below $80k (" + u.n + "), dated interiors (" + PCT(u.dated) + ") and homes farther from the park are common.</p>" +
+    '<p class="muted">Amenity shares are the listings’ own flags, which miss some features. Interior finish and building style are by eye from each listing’s first eight photos.</p>';
+};
+BBC.styleRead = () => {
+  const C = BB.styleCmp.chalet, O = BB.styleCmp.other;
+  return "<p><strong>The chalet premium is a 4BR effect, and part of it is something else.</strong> At 4BR chalets earn " + X(C.by["4BR"].idx) + " their size’s median against " + X(O.by["4BR"].idx) + " (" + C.by["4BR"].n + " and " + O.by["4BR"].n + " homes); at 5BR+ there is no difference (" + X(C.by["5BR+"].idx) + " and " + X(O.by["5BR+"].idx) + "). " +
+    "Chalets are more often updated inside (" + PCT(C.all.updated) + " against " + PCT(O.all.updated) + "), more often in the Henrys Lake east hotspot (" + PCT(C.all.henrys) + " against " + PCT(O.all.henrys) + ") and more often have 2.5+ baths (" + PCT(C.all.baths25) + " against " + PCT(O.all.baths25) + "). " +
+    "Leaving out the hotspot narrows the gap to " + X(C.noHenrysHot.idx) + " against " + X(O.noHenrysHot.idx) + "; among updated homes only it is " + X(C.updatedOnly.idx) + " against " + X(O.updatedOnly.idx) + " (" + C.updatedOnly.n + " and " + O.updatedOnly.n + " homes). " +
+    "So a glazed-gable shell adds something at 4BR on top of finish and location, but it doesn’t replace them, and at 5BR+ it buys nothing measurable.</p>";
+};
+BBC.valueAddRead = {
+  bb1: () => {
+    const V = BB.vaStats.bb1, F = BB.finishPerf.bb1;
+    return "<p>Two of the document’s own references qualify as well: the Henrys Lake Log Cabin and Uncle Tom’s, above. At 1–2BR, interior finish shows no link to revenue (dated " + X(F.dated.idx) + ", standard " + X(F.standard.idx) + ", updated " + X(F.updated.idx) + " their size’s median). " +
+      "What separates ordinary cabins is where they sit: " + V.prime.top + " of the " + V.prime.n + " in Henrys Lake or a hotspot are in the top quarter, against " + V.rest.top + " of " + V.rest.n + " elsewhere (median " + X(V.prime.idx) + " against " + X(V.rest.idx) + "). " +
+      "That supports buying ordinary or dated cabins and spending on the outdoor package rather than the interior.</p>";
+  },
+  bb2: () => {
+    const V = BB.vaStats.bb2, F = BB.finishPerf.bb2, U = BB.uwCompLook.bb2, G = BB.fin.groups.bb2;
+    return "<p><strong>Value-add works where the location carries the rate.</strong> Of the ordinary-looking 4BR+ homes (log cabins and houses with standard or dated interiors), " + V.prime.top + " of the " + V.prime.n + " in Henrys Lake or a hotspot reach the top quarter, against " + V.rest.top + " of the " + V.rest.n + " elsewhere (median " + X(V.prime.idx) + " against " + X(V.rest.idx) + " their size). " +
+      "Away from those pockets a dated house needs the full update to compete: updated 4BR+ interiors earn " + X(F.updated.idx) + " against " + X(F.dated.idx) + " for dated ones.</p>" +
+      "<p>The 4–5BR underwriting sheets already assume that: " + U.updated + " of the " + U.classified + " comps behind them that could be classified have updated interiors and none is dated, and their setup budgets run " + K(G.setupMin) + "–" + K(G.setupMax) + ". Most of those sheets are in the reservoir area, outside the pockets, so the update is not optional there.</p>";
+  },
 };
