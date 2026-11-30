@@ -140,7 +140,8 @@
     apply();
     const b = L.latLngBounds(pts.map((p) => [p.lat, p.lng]));
     b.extend([A.lat, A.lng]);
-    map.fitBounds(b, { padding: [18, 18] });
+    map._fit = () => map.fitBounds(b, { padding: [18, 18] });
+    map._fit();
     BBX._maps = (BBX._maps || []).concat(map);
     return map;
   };

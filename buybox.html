@@ -24,8 +24,8 @@
       <a href="index.html" class="bbx-backlink">← Market analysis</a>
       <a href="#document">Document</a>
       <a href="#overview">Overview</a>
-      <a href="#bb1">Couples Retreat</a>
-      <a href="#bb2">Large Houses</a>
+      <a href="#bb1" data-box="bb1">Couples Retreat</a>
+      <a href="#bb2" data-box="bb2">Large Houses</a>
       <a href="#justification">Justification</a>
       <a href="underwritten.html" class="bbx-outlink">Underwriting ↗</a>
     </nav>
@@ -77,11 +77,21 @@
     </div>
   </section>
 
+  <!-- C/D. Detailed analysis: the two buy boxes side by side as a picker; one deep dive is shown at a time -->
+  <section id="detail" class="section bbx-detail">
+    <div class="container">
+      <p class="section-kicker">Detailed analysis</p>
+      <h2>Pick a buy box</h2>
+      <p class="subsection-lede">Both boxes get the same eight-part analysis. Choose one to read it; the other stays one click away.</p>
+      <div class="bbx-pick" id="bbx-pick" role="tablist" aria-label="Buy box"></div>
+    </div>
+  </section>
+
   <!-- C. Buy Box 1 -->
-  <section id="bb1" class="section bbx-box bbx-box--1"></section>
+  <section id="bb1" class="section bbx-box bbx-box--1" role="tabpanel"></section>
 
   <!-- D. Buy Box 2 -->
-  <section id="bb2" class="section bbx-box bbx-box--2"></section>
+  <section id="bb2" class="section bbx-box bbx-box--2" role="tabpanel" hidden></section>
 
   <!-- E. Overall justification -->
   <section id="justification" class="section">

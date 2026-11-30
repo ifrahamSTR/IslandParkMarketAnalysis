@@ -156,7 +156,7 @@ BBX.stripChart = function (host, rows, opts) {
 BBX._resizers = [];
 BBX.onResize = function (host, fn) {
   let w = host.clientWidth;
-  BBX._resizers.push(() => { if (Math.abs(host.clientWidth - w) > 24) { w = host.clientWidth; fn(); } });
+  BBX._resizers.push(() => { const cw = host.clientWidth; if (cw && Math.abs(cw - w) > 24) { w = cw; fn(); } });
 };
 let _rz;
 window.addEventListener("resize", () => { clearTimeout(_rz); _rz = setTimeout(() => BBX._resizers.forEach((f) => f()), 150); });

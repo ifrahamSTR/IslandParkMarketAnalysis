@@ -112,7 +112,66 @@
     return '<div class="container"><p class="section-kicker">Buy Box ' + b.num + '</p><div class="bbx-boxhead"><div><h2>' + b.name + " · " + b.sizeLabel + '</h2><p class="bbx-thesis">' + b.thesis + "</p></div>" +
       '<dl class="bbx-spec">' + b.spec.map((s) => "<dt>" + s[0] + "</dt><dd>" + s[1] + "</dd>").join("") + "</dl></div>" +
       '<nav class="bbx-subnav" aria-label="Buy Box ' + b.num + ' parts">' + [["revenue", "Revenue"], ["design", "Design"], ["amenities", "Amenities"], ["outdoor", "Outdoor space"], ["location", "Location"], ["guests", "Guests"], ["financials", "Financials"], ["risks", "Risks"]]
-        .map((x) => '<a href="#' + b.id + "-" + x[0] + '">' + x[1] + "</a>").join("") + "</nav>";
+        .map((x) => '<a href="#' + b.id + "-" + x[0] + '">' + x[1] + "</a>").join("") +
+      '<a class="bbx-subnav__switch" href="#' + (b.id === "bb1" ? "bb2" : "bb1") + '" data-box="' + (b.id === "bb1" ? "bb2" : "bb1") + '">Switch to ' + BBC.boxes[b.id === "bb1" ? "bb2" : "bb1"].name + " ⇄</a></nav>";
+  }
+
+  // ---- side-by-side picker; one deep dive at a time ----
+  let current = "bb1";
+  function renderPicker() {
+    const s1 = BB.seg.bb1, s2 = BB.seg.bb2, t1 = s1.target;
+    const facts = {
+      bb1: ["Market median " + K(s1.all.median) + " · " + s1.all.n + " homes", "$70k target = " + ord(t1.pctLo) + " percentile (" + t1.nAtLeastLo + " homes reach it)", "Guests: couples at 1BR, couples and small families at 2BR"],
+      bb2: ["Market median " + K(s2.all.median) + " · " + s2.all.n + " homes", "Tier targets = " + ord(s2.docTiers[0].pctLo) + "–" + ord(s2.docTiers[2].pctHi) + " percentile; $150k+ is the top tenth", "Guests: families first, then groups and multi-family trips"],
+    };
+    const rev = { bb1: "$70–100k", bb2: "$80–150k+" }, price = { bb1: "$250–400k preferred", bb2: "$400k–$1M by type" };
+    $("bbx-pick").innerHTML = ["bb1", "bb2"].map((k) => {
+      const b = BBC.boxes[k];
+      return '<button type="button" role="tab" class="bbx-pickcard" id="tab-' + k + '" data-box="' + k + '" aria-controls="' + k + '">' +
+        '<span class="bbx-pickcard__eyebrow">Buy Box ' + b.num + '<span class="bbx-pickcard__state"></span></span>' +
+        '<span class="bbx-pickcard__name">' + b.name + " · " + b.sizeLabel + "</span>" +
+        '<span class="bbx-pickcard__rev"><b>' + rev[k] + '</b> revenue target · ' + price[k] + "</span>" +
+        '<span class="bbx-pickcard__specs">' + b.hero.slice(0, 2).map((h) => '<span class="bbx-pill">' + h + "</span>").join("") + "</span>" +
+        '<span class="bbx-pickcard__facts">' + facts[k].map((f) => "<span>" + f + "</span>").join("") + "</span></button>";
+    }).join("");
+    $("bbx-pick").addEventListener("click", (ev) => { const b = ev.target.closest("[data-box]"); if (b) showBox(b.dataset.box, { updateHash: true }); });
+  }
+  function showBox(k, opts) {
+    opts = opts || {};
+    current = k;
+    ["bb1", "bb2"].forEach((id) => {
+      const on = id === k;
+      $(id).hidden = !on;
+      const tab = $("tab-" + id);
+      tab.classList.toggle("is-active", on);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.querySelector(".bbx-pickcard__state").textContent = on ? "Showing" : "Open →";
+    });
+    // maps and charts drawn while hidden need a fresh size
+    requestAnimationFrame(() => {
+      (BBX._maps || []).forEach((m) => { if (m.getContainer().closest("#" + k)) { m.invalidateSize(); if (m._fit) m._fit(); } });
+      BBX._resizers.forEach((f) => f());
+    });
+    if (opts.updateHash) history.replaceState(null, "", "#" + k);
+  }
+  // any in-page link into a box opens that box first (header nav, sub-nav, cross-references)
+  function boxOf(hash) { const m = /^#(bb[12])(-|$)/.exec(hash || ""); return m && m[1]; }
+  function initBoxLinks() {
+    document.addEventListener("click", (ev) => {
+      const a = ev.target.closest("a[href^='#bb']");
+      if (!a) return;
+      const k = boxOf(a.getAttribute("href"));
+      if (!k) return;
+      ev.preventDefault();
+      const whole = a.getAttribute("href") === "#" + k;
+      if (k !== current) showBox(k);
+      history.replaceState(null, "", a.getAttribute("href"));
+      if (whole || a.classList.contains("bbx-subnav__switch")) {
+        window.scrollTo({ top: $("detail").getBoundingClientRect().top + window.scrollY - 72, behavior: "smooth" });
+      } else {
+        setTimeout(() => { const t = document.querySelector(a.getAttribute("href")); if (t) t.scrollIntoView({ behavior: "smooth" }); }, k !== current ? 60 : 0);
+      }
+    });
   }
 
   function tierTable(buckets) {
@@ -568,7 +627,7 @@
   }
   function initNav() {
     const links = Array.from(document.querySelectorAll(".site-nav a[href^='#']"));
-    const targets = links.map((l) => ({ l, s: document.querySelector(l.getAttribute("href")) })).filter((t) => t.s);
+    const targets = links.map((l) => ({ l, s: document.querySelector(l.getAttribute("href")) })).filter((t) => t.s && !/^#bb[12]$/.test(t.l.getAttribute("href")));
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return;
       links.forEach((l) => l.classList.remove("site-nav__link--active"));
@@ -579,7 +638,9 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    renderHero(); renderDoc(); renderOverview(); renderBox1(); renderBox2(); renderJustification(); renderFooter(); initLightbox(); initNav();
-    if (location.hash && location.hash.length > 1) { const t = document.querySelector(location.hash); if (t) setTimeout(() => t.scrollIntoView(), 50); }
+    renderHero(); renderDoc(); renderOverview(); renderPicker(); renderBox1(); renderBox2(); renderJustification(); renderFooter(); initLightbox(); initNav(); initBoxLinks();
+    const start = boxOf(location.hash) || "bb1";
+    showBox(start);
+    if (location.hash && location.hash.length > 1) { const t = document.querySelector(location.hash); if (t) setTimeout(() => t.scrollIntoView(), 200); }
   });
 })();

@@ -90,6 +90,7 @@
 
 /* ---- buy box sections ---- */
 .bbx-box { background: var(--color-bg); }
+.bbx-box[hidden], .bbx-detail[hidden] { display: none; }
 .bbx-box--2 { background: color-mix(in srgb, var(--brand-green) 3%, var(--brand-cream)); }
 .bbx-boxhead { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; align-items: start; }
 .bbx-boxhead h2 { font-size: 1.9rem; }
@@ -326,3 +327,23 @@
 .bbx-case { white-space: nowrap; line-height: 1.5; }
 .bbx-case .muted { display: inline-block; width: 30px; text-align: left; font-size: 0.74rem; }
 .bbx-regs p { font-size: 0.9rem; }
+
+/* ---- side-by-side picker ---- */
+.bbx-detail { padding-bottom: 1.2rem; border-bottom: 0; }
+.bbx-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+.bbx-pickcard { font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; background: var(--surface-tint); border: 1px solid var(--color-border); border-top: 4px solid var(--color-border); border-radius: var(--radius); color: var(--color-text); transition: border-color 0.12s, background 0.12s; }
+.bbx-pickcard:hover { border-color: var(--color-primary-light); background: var(--color-surface); }
+.bbx-pickcard.is-active { background: var(--color-surface); border-color: var(--color-primary); border-top-color: var(--color-accent); box-shadow: var(--shadow), 0 0 0 1px var(--color-primary); }
+.bbx-pickcard:focus-visible { outline: 3px solid var(--color-primary-light); outline-offset: 2px; }
+.bbx-pickcard__eyebrow { display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; color: var(--color-accent); }
+.bbx-pickcard__state { font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--surface-tint-strong); color: var(--color-primary); letter-spacing: 0.02em; }
+.bbx-pickcard.is-active .bbx-pickcard__state { background: var(--color-primary); color: #fff; }
+.bbx-pickcard__name { font-size: 1.3rem; font-weight: 800; color: var(--color-primary); line-height: 1.2; }
+.bbx-pickcard__rev { display: block; padding: 7px 12px; background: var(--accent-tint-strong); border-radius: 8px; font-size: 0.85rem; color: var(--color-text-muted); }
+.bbx-pickcard__rev b { font-size: 1.15rem; color: var(--color-primary); margin-right: 4px; }
+.bbx-pickcard__specs { display: flex; flex-wrap: wrap; gap: 6px; }
+.bbx-pickcard__facts { display: flex; flex-direction: column; gap: 3px; font-size: 0.85rem; }
+.bbx-pickcard__facts span { padding-left: 14px; position: relative; }
+.bbx-pickcard__facts span::before { content: ""; position: absolute; left: 2px; top: 0.55em; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
+.bbx-subnav__switch { margin-left: auto; color: var(--color-primary) !important; border-color: var(--color-border) !important; background: var(--color-surface); }
+@media (max-width: 800px) { .bbx-pick { grid-template-columns: 1fr; } }
