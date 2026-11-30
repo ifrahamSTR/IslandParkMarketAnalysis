@@ -300,7 +300,13 @@ await page.fill("#f-baths", "2");
 await page.fill("#f-sqft", "1800");
 await page.click("details.uw-dlg__more summary");
 await page.check("#f-tub");
+await page.route(/nominatim\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));  // the lookup finds nothing
 await page.click(".uw-dlg__foot button[type=submit]");
+await page.waitForTimeout(600);
+check(await page.locator("#uw-place-bar:not([hidden])").count() === 0 && await ev(() => !!UW.property("z99999999")), "adding a listing the lookup can't find does NOT force the map: it is saved and in the list, no pin-placing bar");
+// The pin is placed later, from the card's button.
+await ev(() => { UW.ui.expanded.add("z99999999"); UW.ui.cardTab["z99999999"] = "property"; UW.cardsApi.renderCard("z99999999"); });
+await page.click("#uw-card-z99999999 [data-act=pin]");
 await page.waitForSelector("#uw-place-bar:not([hidden])");
 // Let the map finish flying (a click mid-animation can miss), then place the pin by the
 // Last Chance homes, by clicking the map there.
