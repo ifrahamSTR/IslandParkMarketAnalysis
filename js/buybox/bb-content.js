@@ -22,13 +22,12 @@ const BBC = {};
 // Reading notes on the DOCX (shown inside the document block)
 // ---------------------------------------------------------------------------
 BBC.docNotes = [
-  "<strong>Order.</strong> The .docx lists the 4BR+ box (“2nd BuyBox”) first. Here it follows the Couples Retreat (“1st BuyBox”), as on the rest of the page. Nothing inside either table was changed.",
   "<strong>“Cabin” in the 4BR+ Design list</strong> links to the 2BR cabin also used as the Couples Retreat’s “Cabin” (listing 27140328, 2 BR, sleeps 8). It reads as a copy-paste carry-over, so this page uses it as a Couples Retreat reference only.",
   "<strong>Two listings are both labelled “Wooden6”</strong> in the 4BR+ list (1131980013539849853, 6 BR; 1328357687217911280, 5 BR). The page calls them Wooden6 (a) and Wooden6 (b).",
   "<strong>Chalet5’s link</strong> is a Google redirect. It opens the same Airbnb listing (1360229287648381683), and the rendering below links to it directly.",
   "<strong>“MapLink”</strong> in the Couples Retreat’s Ideal Location(s) row has no link in the file. The map in Buy Box 1 takes its place.",
   "<strong>Both “UW Sheet” links</strong> open the same Google Sheet, the underwriting workbook this site already reads (Island Park Underwriting Iqbal.xlsx, 13 tabs).",
-  "<strong>Buy Box 3 · Medium Cabins is a separate .docx, completed for this page.</strong> Architectural Style, Backyard/Deck Size, Design / Top Designs and Analyst Notes had been copied from the Large Houses box; they now describe 3–5BR homes sleeping 6–11, from the segment’s data and listing photos, with named, linked comps. Two copy errors were fixed: North Island Park’s location line (Google Docs had turned the text between two “$” signs into an equation, which hid “$77k across nine properties. Includes Chandler’s Lodge ($”) and the chalet price band ($50,000 → $500,000). Every other row is as drafted.",
+  "<strong>Buy Box 3 · Medium Cabins was completed for this page.</strong> Architectural Style, Backyard/Deck Size, Design / Top Designs and Analyst Notes had been copied from the Large Houses box; they now describe 3–5BR homes sleeping 6–11, from the segment’s data and listing photos, with named, linked comps. Two copy errors were fixed: North Island Park’s location line (Google Docs had turned the text between two “$” signs into an equation, which hid “$77k across nine properties. Includes Chandler’s Lodge ($”) and the chalet price band ($50,000 → $500,000). Every other row is as drafted.",
   "<strong>The Couples Retreat’s Investor Notes</strong> repeat the 4BR+ line “For larger cabins, verify septic capacity, approved occupancy and year-round road access.” The checks still apply to small cabins, so the line is kept.",
 ];
 

@@ -14,8 +14,9 @@ the rest of the site uses:
   Only aggregate counts reach the page; no review text or reviewer data.
 - ../research/buybox/ref_photos/: photos of the 18 design references in
   BuyBox-Island Park.docx; the chosen ones are resized into assets/buybox/photos/.
-- ../BuyBox-Island Park - Medium Cabins.docx (Buy Box 3, completed 2026-12-03):
-  its Airbnb links are read here, so the page's Medium Cabins comps are the document's.
+- ../BuyBox-Island Park.docx, third table ("3rd BuyBox", Medium Cabins, completed
+  2026-12-03; the boxes share one file since 2026-12-02): its Airbnb links are read
+  here, so the page's Medium Cabins comps are the document's.
 
 Run: python scripts/build_buybox.py   (str env: needs pandas, scikit-learn, Pillow)
 """
@@ -117,18 +118,22 @@ REF_IDS = {rid: (box, i) for box, lst in REFS.items() for i, (_, rid, _, _) in e
 
 
 def docx_refs3():
-    """Medium Cabins comps: every Airbnb link in the completed document, with the rows
-    and example columns that cite it (style1/style2, yard, top1/top2/top3)."""
+    """Medium Cabins comps: every Airbnb link in the document's third table ("3rd BuyBox"),
+    with the rows and example columns that cite it (style1/style2, yard, top1/top2/top3)."""
     import zipfile
     import xml.etree.ElementTree as ET
     Wn = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
     Rn = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
-    z = zipfile.ZipFile(PROJ / "BuyBox-Island Park - Medium Cabins.docx")
+    z = zipfile.ZipFile(PROJ / "BuyBox-Island Park.docx")
     doc = ET.fromstring(z.read("word/document.xml"))
+    body = list(doc.find(Wn + "body"))
+    tables = [i for i, e in enumerate(body) if e.tag == Wn + "tbl"]
+    assert len(tables) == 3, tables
+    assert any("".join(t.text or "" for t in e.iter(Wn + "t")).strip() == "3rd BuyBox" for e in body[tables[1] + 1: tables[2]])
     rmap = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("word/_rels/document.xml.rels"))}
     roles = {"Architectural Style": ["style1", "style2"], "Backyard/Deck Size": ["yard"], "Design / Top Designs": ["top1", "top2", "top3"]}
     out = {}
-    for tr in doc.iter(Wn + "tr"):
+    for tr in body[tables[2]].iter(Wn + "tr"):
         tcs = tr.findall(Wn + "tc")
         sub = "".join(t.text or "" for t in tcs[1].iter(Wn + "t")).strip() if len(tcs) > 1 else ""
         for col, role in enumerate(roles.get(sub, [])):

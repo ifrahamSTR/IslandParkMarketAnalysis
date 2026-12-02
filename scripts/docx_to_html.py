@@ -1,11 +1,11 @@
-"""Render ../BuyBox-Island Park.docx (Buy Boxes 1 and 2) and
-../BuyBox-Island Park - Medium Cabins.docx (Buy Box 3, completed 2026-12-03 by
-research/buybox/complete_bb3_docx.py) into buybox.html (the collapsible
-buy-box document block) and copy both .docx files next to the page for download.
+"""Render ../BuyBox-Island Park.docx into buybox.html (the collapsible buy-box
+document block) and copy the file next to the page for download.
 
-The DOCX holds two tables: the 4BR+ "2nd BuyBox" first, then the 1-2BR
-"1st BuyBox". The page shows them in buy-box order (1st, then 2nd); nothing
-inside a table is reordered or edited. Kept: table structure (vertical merges
+The DOCX holds three tables, one per buy box, in order: "1st BuyBox" (1-2BR),
+"2nd BuyBox" (4BR+), "3rd BuyBox" (Medium Cabins). Since 2026-12-02 it is one
+file, merged by research/buybox/merge_buybox_docx.py from the two-box original
+and the Medium Cabins file completed by research/buybox/complete_bb3_docx.py
+(both kept in ../archive/). Nothing inside a table is reordered or edited. Kept: table structure (vertical merges
 become rowspans), cell shading, bold, bullets and every hyperlink. The one
 Google redirect link (Chalet5) is unwrapped to the Airbnb listing it points to.
 
@@ -22,10 +22,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent
 SRC = WEB.parent / "BuyBox-Island Park.docx"
-SRC3 = WEB.parent / "BuyBox-Island Park - Medium Cabins.docx"
 PAGE = WEB / "buybox.html"
 DOC_OUT = WEB / "assets" / "buybox" / "BuyBox-Island-Park.docx"
-DOC3_OUT = WEB / "assets" / "buybox" / "BuyBox-Island-Park-Medium-Cabins.docx"
 START, END = "<!-- BUYBOX-DOC:START (scripts/docx_to_html.py) -->", "<!-- BUYBOX-DOC:END -->"
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -182,13 +180,14 @@ def blocks_of(src):
 
 def main():
     blocks = blocks_of(SRC)
-    blocks3 = blocks_of(SRC3)
-    assert sum(b[0] == "tbl" for b in blocks3) == 1
     tables = [i for i, b in enumerate(blocks) if b[0] == "tbl"]
-    assert len(tables) == 2, tables
-    part_2nd = blocks[: tables[0] + 1]           # "2nd BuyBox" (4BR+), first in the file
-    part_1st = blocks[tables[0] + 1: tables[1] + 1]  # "1st BuyBox" (1-2BR)
-    tail = blocks[tables[1] + 1:]
+    assert len(tables) == 3, tables
+    part_1st = blocks[: tables[0] + 1]               # "1st BuyBox" (1-2BR)
+    part_2nd = blocks[tables[0] + 1: tables[1] + 1]  # "2nd BuyBox" (4BR+)
+    part_3rd = blocks[tables[1] + 1: tables[2] + 1]  # "3rd BuyBox" (Medium Cabins)
+    tail = blocks[tables[2] + 1:]
+    for part, label in ((part_1st, "1st BuyBox"), (part_2nd, "2nd BuyBox"), (part_3rd, "3rd BuyBox")):
+        assert any(b[0] == "p" and b[1] == label for b in part), label
 
     def render(part, label, anchor):
         h = ['<section class="docx-part" id="%s"><p class="docx-part__label">%s</p>' % (anchor, label)]
@@ -203,17 +202,16 @@ def main():
         return "".join(h)
 
     frag = (render(part_1st, "Buy Box 1 · Couples Retreat (1–2BR) · the document’s “1st BuyBox”", "doc-bb1") +
-            render(part_2nd, "Buy Box 2 · Large Houses (4BR+) · the document’s “2nd BuyBox”, first in the .docx file", "doc-bb2") +
-            render(blocks3, "Buy Box 3 · Medium Cabins (3–5BR, 2+ baths, sleeps 6–11) · the document’s “3rd BuyBox”, a separate .docx", "doc-bb3") +
+            render(part_2nd, "Buy Box 2 · Large Houses (4BR+) · the document’s “2nd BuyBox”", "doc-bb2") +
+            render(part_3rd, "Buy Box 3 · Medium Cabins (3–5BR, 2+ baths, sleeps 6–11) · the document’s “3rd BuyBox”", "doc-bb3") +
             "".join('<p class="docx-subtitle">' + b[1] + "</p>" for b in tail if b[0] == "p"))
     page = PAGE.read_text(encoding="utf-8")
     a, b = page.index(START) + len(START), page.index(END)
     PAGE.write_text(page[:a] + "\n" + frag + "\n" + page[b:], encoding="utf-8")
     DOC_OUT.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SRC, DOC_OUT)
-    shutil.copyfile(SRC3, DOC3_OUT)
     links = re.findall(r'<a href="([^"]+)"', frag)
-    print("doc fragment", len(frag), "chars,", len(links), "links; copied", DOC_OUT.name, DOC3_OUT.name)
+    print("doc fragment", len(frag), "chars,", len(links), "links; copied", DOC_OUT.name)
 
 
 if __name__ == "__main__":
