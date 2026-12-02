@@ -131,4 +131,4 @@ Research files (in `../research/buybox/`, not published):
 
 ### Document block, 2026-12-03
 
-The buy-box document block has two views: **Updated with research** (default) and **Original document**. The rendered text is never changed. The updated view adds, from `js/buybox/bb-doc.js`: a verdict summary (confirmed / qualified / revisit, 17 criteria, linked to the analysis), 29 research notes under the matching table rows, and the property name beside each Airbnb link. Every figure is read from `BB`. The original view hides all of it, and the original .docx is still the download.
+The buy-box document block shows the DOCX word for word, plus the property's name beside each Airbnb link (`js/buybox/bb-doc.js`, names from `BBC.names`). The verdict summary and research notes added on 2026-12-03 were removed the same day.
