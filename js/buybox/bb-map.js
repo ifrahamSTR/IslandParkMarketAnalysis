@@ -17,15 +17,16 @@
   };
   const AREA_NAME = {};
 
-  function popupHtml(p) {
-    const P = BBX.PERF[p.perf];
+  function popupHtml(p, cfg) {
+    const P = BBX.PERF[p.perf], lk = BB.look[p.id] || {};
+    const styleTxt = cfg.styleLabel ? cfg.styleLabel(p) : lk.style && lk.style !== "unclassified" ? BBX.STYLE[lk.style].label : null;
     const fl = p.f.filter((f) => ["hot_tub", "fire_pit", "outdoor_dining_area", "sauna", "game_room", "pool_table", "pickleball", "lake_access", "waterfront"].includes(f))
       .map((f) => BB.flagLabel[f].replace(" (listed)", "")).join(" · ");
     return '<div class="bbx-pop">' +
-      (p.ref ? '<div class="bbx-pop__ref">Document reference · DOCX “' + BBX.esc(p.docLabel) + "”</div>" : "") +
+      (cfg.isRef(p) ? '<div class="bbx-pop__ref">' + (cfg.refTag ? cfg.refTag(p) : "Document reference · DOCX “" + BBX.esc(p.docLabel) + "”") + "</div>" : "") +
       '<a class="bbx-pop__t" href="https://www.airbnb.com/rooms/' + p.id + '" target="_blank" rel="noopener">' + BBX.esc(BBX.displayName(p)) + " ↗</a>" +
-      (p.ref ? '<div class="bbx-pop__muted">' + BBX.esc(BBC.names[p.id].desc) + "</div>" : "") +
-      (BB.look[p.id] && BB.look[p.id].style !== "unclassified" ? '<div class="bbx-pop__muted">Photos: ' + BBX.STYLE[BB.look[p.id].style].label.toLowerCase() + (BB.look[p.id].finish ? ", " + BBX.FINISH[BB.look[p.id].finish].toLowerCase() : "") + "</div>" : "") +
+      (cfg.isRef(p) && BBC.names[p.id] ? '<div class="bbx-pop__muted">' + BBX.esc(BBC.names[p.id].desc) + "</div>" : "") +
+      (styleTxt ? '<div class="bbx-pop__muted">Photos: ' + styleTxt.toLowerCase() + (lk.finish ? ", " + BBX.FINISH[lk.finish].toLowerCase() : "") + "</div>" : "") +
       '<div class="bbx-pop__rev"><strong>' + BBX.money(p.rev) + "</strong> revenue potential</div>" +
       "<div>" + BBX.money(p.adr) + " ADR · " + p.occ + "% occupancy</div>" +
       "<div>" + p.br + " BR · " + p.ba + " BA · sleeps " + p.sl + "</div>" +
@@ -47,7 +48,8 @@
 
   BBX.boxMap = function (host, cfg) {
     BB.areas.forEach((a) => (AREA_NAME[a.id] = a.name));
-    const pts = BB.points.filter((p) => p.box === cfg.box);
+    cfg.isRef = cfg.isRef || ((p) => !!p.ref);
+    const pts = BB.points.filter(cfg.match || ((p) => p.box === cfg.box));
     const state = { buckets: new Set(cfg.buckets.map((b) => b.key)), perf: new Set(Object.keys(BBX.PERF)), refsOnly: false, hot: true, targets: !!(cfg.targets && cfg.targets.length), base: "topo" };
 
     host.innerHTML =
@@ -86,9 +88,10 @@
     // listings
     const markers = pts.map((p) => {
       const P = BBX.PERF[p.perf];
-      const m = L.circleMarker([p.lat, p.lng], { radius: P.r + (p.ref ? 2 : 0), color: p.ref ? "#14202a" : "#ffffff", weight: p.ref ? 2.5 : 1, fillColor: P.color, fillOpacity: 0.95 })
-        .bindPopup(popupHtml(p), { maxWidth: 300 })
-        .bindTooltip(BBX.esc(p.ref ? p.ref + " · " : "") + BBX.k(p.rev) + " · " + p.br + " BR, sleeps " + p.sl, { direction: "top", offset: [0, -4] });
+      const r = cfg.isRef(p);
+      const m = L.circleMarker([p.lat, p.lng], { radius: P.r + (r ? 2 : 0), color: r ? "#14202a" : "#ffffff", weight: r ? 2.5 : 1, fillColor: P.color, fillOpacity: 0.95 })
+        .bindPopup(popupHtml(p, cfg), { maxWidth: 300 })
+        .bindTooltip(BBX.esc(r ? (BBC.names[p.id] ? BBC.names[p.id].short : p.ref) + " · " : "") + BBX.k(p.rev) + " · " + p.br + " BR, sleeps " + p.sl, { direction: "top", offset: [0, -4] });
       m._p = p;
       return m;
     });
@@ -109,9 +112,9 @@
       markers.forEach((m) => {
         const p = m._p;
         const okB = cfg.buckets.some((b) => state.buckets.has(b.key) && b.match(p));
-        if (okB && state.perf.has(p.perf) && (!state.refsOnly || p.ref)) { listLayer.addLayer(m); n++; }
+        if (okB && state.perf.has(p.perf) && (!state.refsOnly || cfg.isRef(p))) { listLayer.addLayer(m); n++; }
       });
-      markers.filter((m) => m._p.ref && listLayer.hasLayer(m)).forEach((m) => m.bringToFront());
+      markers.filter((m) => cfg.isRef(m._p) && listLayer.hasLayer(m)).forEach((m) => m.bringToFront());
       countEl.textContent = "Showing " + n + " of " + pts.length + " " + cfg.noun + (state.targets && cfg.targets ? " · " + cfg.targets.filter((s) => s.geo).length + " underwritten targets" : "");
       if (state.hot) hotLayer.addTo(map); else map.removeLayer(hotLayer);
       if (cfg.targets) { if (state.targets) tgtLayer.addTo(map); else map.removeLayer(tgtLayer); }

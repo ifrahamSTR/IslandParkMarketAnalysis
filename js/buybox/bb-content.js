@@ -5,9 +5,10 @@
  * observations, not statistics.
  */
 const K = BBX.k, PCT = BBX.pct, X = BBX.x;
-const SEG1 = BB.seg.bb1, SEG2 = BB.seg.bb2;
+const SEG1 = BB.seg.bb1, SEG2 = BB.seg.bb2, SEG3 = BB.seg.bb3;
 const area1 = (k, id) => SEG1.areas[k].find((a) => a.id === id);
 const area2 = (k, id) => SEG2.areas[k].find((a) => a.id === id);
+const area3 = (k, id) => SEG3.areas[k].find((a) => a.id === id);
 const loc = (rows, name) => rows.find((r) => r.loc === name);
 const amen = (rows, flag) => rows.find((r) => r.flag === flag);
 const uwBy = (sheet, street) => BB.uw.find((u) => u.sheet === sheet && (!street || u.street.indexOf(street) === 0));
@@ -27,6 +28,7 @@ BBC.docNotes = [
   "<strong>Chalet5’s link</strong> is a Google redirect. It opens the same Airbnb listing (1360229287648381683), and the rendering below links to it directly.",
   "<strong>“MapLink”</strong> in the Couples Retreat’s Ideal Location(s) row has no link in the file. The map in Buy Box 1 takes its place.",
   "<strong>Both “UW Sheet” links</strong> open the same Google Sheet, the underwriting workbook this site already reads (Island Park Underwriting Iqbal.xlsx, 13 tabs).",
+  "<strong>Buy Box 3 · Medium Cabins is a separate .docx, completed for this page.</strong> Architectural Style, Backyard/Deck Size, Design / Top Designs and Analyst Notes had been copied from the Large Houses box; they now describe 3–5BR homes sleeping 6–11, from the segment’s data and listing photos, with named, linked comps. Two copy errors were fixed: North Island Park’s location line (Google Docs had turned the text between two “$” signs into an equation, which hid “$77k across nine properties. Includes Chandler’s Lodge ($”) and the chalet price band ($50,000 → $500,000). Every other row is as drafted.",
   "<strong>The Couples Retreat’s Investor Notes</strong> repeat the 4BR+ line “For larger cabins, verify septic capacity, approved occupancy and year-round road access.” The checks still apply to small cabins, so the line is kept.",
 ];
 
@@ -59,6 +61,20 @@ BBC.boxes = {
       ["Locations", "Henrys Lake (east) and the northern US-20 corridor for 4BR; reservoir south shore and northeast arm for 5BR+; then North Island Park; Macks Inn on price; Last Chance last"],
     ],
     hero: ["4+ BR · 2.5+ BA", "Sleeps 10–16+", "$80–150k+ by type", "$400k–$1M by type"],
+  },
+  bb3: {
+    id: "bb3", num: 3, name: "Medium Cabins", sizeLabel: "sleeps 6–11",
+    thesis: "A 3–5 bedroom cabin with 2+ baths that sleeps 8–10 for a family or two, bought at $300–600k and earning on its interior, outdoor kit and location rather than on bedroom count.",
+    spec: [
+      ["Bedrooms / baths", "3–5 BR, 2+ BA"], ["Sleeps", "6–11"],
+      ["Design", "Traditional wooden cabins, attractive modern rustic cabins, modern chalets and distinctive designs"],
+      ["Must-haves", "Hot tub, fire pit, outdoor dining area, BBQ grill, family-friendly facilities"],
+      ["Nice-to-haves", "Sauna, covered deck, outdoor lounge, fireplace, views, lake access, compact indoor entertainment"],
+      ["Revenue target", "$60–80k traditional · $80–100k attractive · $100–120k chalet or distinctive"],
+      ["Purchase price", "$300–500k traditional · $400–600k attractive · $500–750k distinctive"],
+      ["Locations", "Henrys Lake east; then North Island Park; then Macks Inn & Big Springs; reservoir pockets as an alternative; Last Chance & Harriman last"],
+    ],
+    hero: ["3–5 BR · 2+ BA", "Sleeps 6–11", "$60–120k by type", "$300–750k by type"],
   },
 };
 
@@ -110,6 +126,33 @@ BBC.names = {
   "1131980013539849853": { name: "Mack’s Inn Game-Loft Lodge", short: "Mack’s Inn Lodge", desc: "Renovated knotty-pine log lodge with game loft" },
   "1328357687217911280": { name: "Lakeview Lodge", short: "Lakeview Lodge", desc: "Log lodge on an open lot near the reservoir" },
 };
+Object.assign(BBC.names, {
+  "1093682750941076087": { name: "Chandler’s Lodge", short: "Chandler’s", desc: "Timber gable chalet by the river, private dock" },
+  "1484288774057906189": { name: "Roaming Buffalo", short: "Roaming Buffalo", desc: "Single-storey cabin house, updated pine interior, covered lounge pavilion" },
+  "1399415181740473619": { name: "Awayframes A-frame", short: "Awayframes", desc: "New black A-frame on the reservoir’s northeast arm" },
+  "1597209745138841810": { name: "Awayframes A-frame (second unit)", short: "Awayframes II", desc: "New black A-frame on the reservoir’s northeast arm" },
+  "1358883617663794731": { name: "Alaskan Moose Lodge", short: "Alaskan Moose", desc: "Dark gable chalet with a glazed great room, Henrys Lake east" },
+  "1257762189691917985": { name: "Yellowstone Timber Lodge", short: "Timber Lodge", desc: "Log chalet with a glazed gable and wraparound deck" },
+  "51376443": { name: "Mountain View Yellowstone Cabin", short: "Mountain View", desc: "Two-storey wood house with valley views, honey-pine great room" },
+  "29840486": { name: "Aspen Heights Cabin", short: "Aspen Heights", desc: "Small log chalet with barrel sauna and hot tub" },
+  "8192283": { name: "Beaver Springs Chalet", short: "Beaver Springs", desc: "Glass-gable timber chalet with a deck fire table" },
+  "1277381158387318790": { name: "Yellowstone Hill Side", short: "Hill Side", desc: "Log cabin with stone chimney and open views" },
+  "1244260208540364703": { name: "Creek Front Cabin", short: "Creek Front", desc: "Wooded creekside cabin, standard interior" },
+  "1166000941375452451": { name: "New Luxury Mountain Cabin", short: "New Luxury Cabin", desc: "New single-storey cabin, modern interior" },
+  "40714704": { name: "Yellowstone Meadows Lodge", short: "Meadows Lodge", desc: "Two-storey wood house with garage, pool table and bunks" },
+  "937954139471247740": { name: "Yellowstone Sunset Lodge", short: "Sunset Lodge", desc: "Two-storey house, honey-pine great room" },
+  "714133311371748527": { name: "Retreat in the Pines", short: "Retreat in the Pines", desc: "A-frame by the Buffalo River, honey-pine interior" },
+  "1400510259416452367": { name: "Latitude 44 Lodge", short: "Latitude 44", desc: "Log cabin in a meadow, standard interior" },
+  "1540752829391676420": { name: "The Luxe House", short: "Luxe House", desc: "Modern black house in the pines" },
+  "1478182928717147948": { name: "Huck’s Hideaway", short: "Huck’s Hideaway", desc: "New craftsman house with sauna" },
+  "1316320214032010729": { name: "7 Bears Lodge", short: "7 Bears", desc: "Dark glass-gable chalet with a basement game room" },
+  "1403957849743365955": { name: "Red Rock Cabin", short: "Red Rock", desc: "Gambrel-roof house with lake view" },
+  "1350218803614439130": { name: "Pine Haven Lodge", short: "Pine Haven", desc: "A-frame chalet on an acre, honey pine" },
+  "1353633190724356911": { name: "Lake Breeze", short: "Lake Breeze", desc: "Tall gambrel house above Henrys Lake" },
+  "1613979023789805724": { name: "Sauna & Hot Tub Ranch Cabin", short: "Sauna Ranch Cabin", desc: "Single-storey ranch cabin with barrel sauna" },
+  "1387113215282322848": { name: "Stargazer’s Hideaway", short: "Stargazer’s", desc: "Cabin with fire ring and gazebo" },
+  "1477003811315655890": { name: "Yellowstone Log Cabin (sleeps 10)", short: "Yellowstone Log Cabin", desc: "Two-storey log cabin in the pines" },
+});
 BBC.refAlias = { "1131980013539849853": "Wooden6 (a)", "1328357687217911280": "Wooden6 (b)" };
 
 // ---------------------------------------------------------------------------
@@ -265,4 +308,79 @@ BBC.valueAddRead = {
       "Away from those pockets a dated house needs the full update to compete: updated 4BR+ interiors earn " + X(F.updated.idx) + " against " + X(F.dated.idx) + " for dated ones.</p>" +
       "<p>The 4–5BR underwriting sheets already assume that: " + U.updated + " of the " + U.classified + " comps behind them that could be classified have updated interiors and none is dated, and their setup budgets run " + K(G.setupMin) + "–" + K(G.setupMax) + ". Most of those sheets are in the reservoir area, outside the pockets, so the update is not optional there.</p>";
   },
+};
+
+// ---------------------------------------------------------------------------
+// Buy Box 3 · Medium Cabins (figures from BB.seg.bb3, BB.design3, BB.levels3)
+// ---------------------------------------------------------------------------
+const D3 = BB.design3;
+BBC.roles3 = { style1: "Style: chalet or A-frame", style2: "Style: wooden cabin or house", yard: "Backyard", top1: "Top performer", top2: "Achievable", top3: "$60–80k baseline" };
+BBC.amen3 = [
+  { flag: "hot_tub", doc: "must", verdict: "essential", cost: "hot_tub",
+    read: () => { const a = amen(SEG3.amen.all, "hot_tub"), r = SEG3.amenRev.hot_tub; return "In all " + SEG3.top10.hot_tub + " of the top ten and " + a.nWith + " of " + a.n + " homes. Homes with one earn a median " + K(r.with) + " against " + K(r.without) + " without (" + X(a.idxWith) + " vs " + X(a.idxWithout) + " their size)."; } },
+  { flag: "fire_pit", doc: "must", verdict: "add", cost: "fire_pit",
+    read: () => { const a = amen(SEG3.amen.all, "fire_pit"); return "Standard kit (" + a.nWith + " of " + a.n + "; " + SEG3.top10.fire_pit + " of the top ten). No revenue gap (" + X(a.idxWith) + " vs " + X(a.idxWithout) + "), so it is expected, not a premium."; } },
+  { flag: "outdoor_dining_area", doc: "must", verdict: "add", cost: "outdoor_dining_area",
+    read: () => { const a = amen(SEG3.amen.all, "outdoor_dining_area"); return "Only " + a.nWith + " of " + a.n + " flag one, with no revenue gap; listing flags miss many deck tables. Cheap, and the document keeps it."; } },
+  { flag: "sauna", doc: "nice", verdict: "diff", cost: "sauna",
+    read: () => { const a = amen(SEG3.amen.all, "sauna"); return a.nWith + " homes; they earn a median " + K(SEG3.amenRev.sauna.with) + " (" + X(a.idxWith) + " vs " + X(a.idxWithout) + "). Too few to prove much, but consistent with the 4BR finding."; } },
+  { flag: "pack_n_play_travel_crib", doc: "none", verdict: "add",
+    read: () => { const a = amen(SEG3.amen.all, "pack_n_play_travel_crib"); return "A family-ready signal: " + PCT(a.prevTop) + " of top-quarter homes against " + PCT(a.prevRest) + " of the rest; homes with one earn " + K(SEG3.amenRev.pack_n_play_travel_crib.with) + " against " + K(SEG3.amenRev.pack_n_play_travel_crib.without) + "."; } },
+  { flag: "game_room", doc: "nice", verdict: "skip", cost: "pool_table",
+    read: () => { const a = amen(SEG3.amen.all, "game_room"); return a.nWith + " homes, and they earn less (" + X(a.idxWith) + " vs " + X(a.idxWithout) + "). Games come up in " + PCT(BB.reviews.groups.bb3.mention.game, 1) + " of reviews against " + PCT(BB.reviews.groups.bb2.mention.game, 1) + " at 4BR+: a games corner, not a game room."; } },
+  { flag: "lake_access", doc: "nice", verdict: "skip",
+    read: () => { const a = amen(SEG3.amen.all, "lake_access"); return a.nWith + " list lake access and " + amen(SEG3.amen.all, "waterfront").nWith + " are waterfront (" + SEG3.top10.waterfront + " of the top ten). Mostly location: don’t pay for it."; } },
+];
+BBC.loc3 = {
+  henrys: { doc: "Primary (east side)", read: () => "Highest median; " + SEG3.areaAbove100.henrys + " of " + area3("all", "henrys").n + " homes earn $100k+, and the three in the Henrys Lake east hotspot earn a median " + K(SEG3.hot.find((h) => h.id === "henrys").median) + ". Very little to buy." },
+  north: { doc: "Secondary", read: () => "Median " + K(area3("all", "north").median) + "; led by Chandler’s Lodge (" + K(ptById("1093682750941076087").rev) + ", private river dock) and Aspen Heights Cabin (" + K(ptById("29840486").rev) + "). Most homes here are 4BRs (" + area3("4–5BR", "north").n + " of " + area3("all", "north").n + ")." },
+  macks: { doc: "Tertiary", read: () => "The most supply outside the reservoir (" + area3("all", "macks").n + "); " + SEG3.areaAbove100.macks + " earn $100k+, two of them in the Trude hotspot. 3BRs here earn " + X(area3("3BR", "macks").idx) + " their size." },
+  reservoir: { doc: "Alternative (pockets)", read: () => "Half the segment (" + area3("all", "reservoir").n + " homes) at a median " + K(area3("all", "reservoir").median) + ". The northeast arm (Awayframes) earns " + K(SEG3.hot.find((h) => h.id === "res-ne").median) + " (" + SEG3.hot.find((h) => h.id === "res-ne").n + " homes); 4–5BRs elsewhere on the reservoir earn " + X(area3("4–5BR", "reservoir").idx) + " their size." },
+  lastchance: { doc: "Low priority", read: () => "One home (" + K(area3("all", "lastchance").median) + "): no basis for a target." },
+};
+BBC.features.bb3 = {
+  acquire: [
+    { t: "Capacity of 8–10 from the layout", img: FP("bb3_loft").src, cap: FP("bb3_loft").cap, src: fpSrc("bb3_loft"),
+      d: () => { const m = SEG3.capMatrix.find((r) => r.label === "10"); return " 3BRs sleeping 10 earn a median " + K(m["3BR"].median) + " (" + m["3BR"].n + " homes) against " + K(m["4BR"].median) + " for 4BRs sleeping 10 (" + m["4BR"].n + "). A loft or bunk room adds capacity without the price of a fourth bedroom."; } },
+    { t: "A third bathroom where it exists",
+      d: () => { const b = SEG3.baths; return " Homes with 3+ baths earn a median " + K(b[2].median) + " (" + b[2].n + " homes) against " + K(b[0].median) + " with two (" + b[0].n + "). Adding a bathroom is a renovation, so buy it."; } },
+    { t: "A chalet or A-frame shell, if the price allows", img: FP("bb3_aframe").src, cap: FP("bb3_aframe").cap, src: fpSrc("bb3_aframe"),
+      d: () => " Chalets and A-frames earn " + K(D3.distinct.median) + " against " + K(D3.traditional.median) + " for traditional cabins, but with a standard interior only " + K(D3.distinct.notUpdated.median) + " (" + D3.distinct.notUpdated.n + " homes): the shell needs the interior to pay." },
+    { t: "A garage and room for a trailer", img: FP("bb3_garage").src, cap: FP("bb3_garage").cap, src: fpSrc("bb3_garage"),
+      d: () => " Gear storage, snowmobile trailers and two or three cars; common among the cabin houses that earn well." },
+  ],
+  improve: [
+    { t: "Interior finish: the biggest lever", img: FP("bb3_dated").src, cap: FP("bb3_dated").cap, src: fpSrc("bb3_dated"),
+      d: () => { const F3 = BB.finishPerf.bb3; return " Updated interiors earn a median " + K(F3.updated.median) + " (" + F3.updated.n + " homes) against " + K(F3.standard.median) + " standard (" + F3.standard.n + ") and " + K(F3.dated.median) + " dated (" + F3.dated.n + "). Oak kitchens and white appliances are what dated means here."; } },
+    { t: "Same pine vocabulary, updated", img: FP("bb3_updated").src, cap: FP("bb3_updated").cap, src: fpSrc("bb3_updated"),
+      d: () => " Roaming Buffalo keeps the pine walls and adds a new kitchen, furniture and lighting. Furnishing lines run $50–80k in the sheets, sized for larger homes." },
+    { t: "Standard can work with the location", img: FP("bb3_std").src, cap: FP("bb3_std").cap, src: fpSrc("bb3_std"),
+      d: () => " Mountain View Yellowstone Cabin earns " + K(ptById("51376443").rev) + " with a standard honey-pine interior inside the Henrys Lake east hotspot. Away from the hotspots, budget for the update." },
+  ],
+  add: [
+    { t: "Hot tub (essential)", d: () => cost("hot_tub", "$20k with deck reinforcement") },
+    { t: "Fire pit with seating", d: () => cost("fire_pit") },
+    { t: "Outdoor dining and string lights", d: () => cost("outdoor_dining_area") + cost("lights").replace(" <b>", " Lights <b>") },
+    { t: "Covered deck or outdoor lounge", d: () => cost("deck") },
+    { t: "Sauna (differentiator)", d: () => cost("sauna") },
+    { t: "Bunks for the 8–10 capacity", d: () => cost("bunks") },
+  ],
+};
+BBC.levels3Read = () => {
+  const L = BB.levels3, lv = (lab) => L.find((x) => x.label === lab);
+  const a = lv("$60–80k"), b = lv("$80–100k"), c = lv("$100–120k"), d = lv("$120k+"), u = lv("Under $60k");
+  return "<p><strong>Capacity does not separate the levels: median sleeps is " + a.sleeps + " at every one.</strong> What changes from the bottom to the top is the interior (updated in " + PCT(u.updated) + " under $60k, " + PCT(d.updated) + " at $120k+), the hot tub (" + PCT(u.hot_tub) + " to " + PCT(d.hot_tub) + "), the third bathroom (" + PCT(u.baths3) + " to " + PCT(d.baths3) + ") and location (" + PCT(u.hotspot) + " to " + PCT(d.hotspot) + " in a revenue hotspot).</p>" +
+    "<p><strong>$60–80k</strong> (" + a.n + " homes) is mostly traditional cabins (" + a.traditional + "), the document’s first tier. <strong>$80–100k</strong> (" + b.n + ") still has " + b.traditional + " traditional cabins: the middle tier is reachable without a renovation where the cabin has a hot tub and sits closer to the park (" + PCT(b.near) + " within 25 km). <strong>$100k and up</strong> (" + (c.n + d.n) + ") is chalets, A-frames and updated cabins" + (c.traditional + d.traditional ? "; " + (c.traditional + d.traditional) + " traditional cabin" + (c.traditional + d.traditional > 1 ? "s reach" : " reaches") + " it" : "") + ".</p>" +
+    '<p class="muted">Design group and interior finish are by eye from each listing’s first eight photos. Amenity shares are the listings’ own flags, which miss some features.</p>';
+};
+BBC.design3Read = () => {
+  const d = D3.distinct, at = D3.attractive, tr = D3.traditional;
+  return "<p><strong>The interior earns more than the shell.</strong> Updated log cabins and houses earn a median " + K(at.median) + " (" + at.n + " homes), above chalets and A-frames as a group (" + K(d.median) + ", " + d.n + "). Chalets and A-frames with updated interiors earn " + K(d.updatedOnly.median) + " (" + d.updatedOnly.n + "); with standard interiors " + K(d.notUpdated.median) + " (" + d.notUpdated.n + "), little more than a traditional cabin (" + K(tr.median) + ").</p>" +
+    "<p><strong>Location travels with design.</strong> " + PCT(at.anyHot) + " of the updated cabins and " + PCT(d.anyHot) + " of the chalets and A-frames sit in a revenue hotspot, against " + PCT(tr.anyHot) + " of the traditional cabins. Outside the hotspots the gaps narrow: " + K(at.noHot.median) + " updated, " + K(d.noHot.median) + " chalet or A-frame, " + K(tr.noHot.median) + " traditional. So the document’s three tiers hold, but each step up needs the interior and, for $100k+, the location as well.</p>" +
+    "<p><strong>Bedrooms add little at equal design.</strong> Traditional 3BRs earn " + K(tr.by["3BR"].median) + " and traditional 4–5BRs " + K(tr.by["4–5BR"].median) + ": in this box a 4–5BR sleeps no more than a 3BR does.</p>";
+};
+BBC.valueAddRead.bb3 = () => {
+  const V = BB.vaStats.bb3, F3 = BB.finishPerf.bb3;
+  return "<p><strong>The middle tier is reachable without a renovation.</strong> These homes have standard interiors and already earn $80k or more; what they share is a hot tub, 3+ baths or a chalet shell, and a location within about 25 km of the park or in a hotspot. The broader value-add test used for Large Houses (ordinary cabins and houses in their size’s top quarter) finds only " + V.all.top + " of " + V.all.n + " here, because 4–5BRs sleeping 11 or fewer are compared with 4BRs that sleep 12–16.</p>" +
+    "<p>To move a traditional cabin from the " + K(D3.traditional.median) + " median toward " + K(F3.updated.median) + ", budget for the interior update as well as the outdoor kit.</p>";
 };

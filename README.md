@@ -132,3 +132,13 @@ Research files (in `../research/buybox/`, not published):
 ### Document block, 2026-12-03
 
 The buy-box document block shows the DOCX word for word, plus the property's name beside each Airbnb link (`js/buybox/bb-doc.js`, names from `BBC.names`). The verdict summary and research notes added on 2026-12-03 were removed the same day.
+
+### Buy Box 3: Medium Cabins, 2026-12-03
+
+A third box from `../BuyBox-Island Park - Medium Cabins.docx`: 3–5BR, 2+ baths, sleeps 6–11 (64 homes: 38 3BR, plus 26 4–5BR that also meet the Large Houses bedroom criterion; neither box was redrawn, and the page explains the overlap by capacity). Shown third, after Couples Retreat and Large Houses.
+
+- **The document.** The draft had four sections copied from Large Houses. `../research/buybox/complete_bb3_docx.py` rewrites Architectural Style, Backyard/Deck Size, Design / Top Designs and Analyst Notes (figures computed from Cleaned_Data, comps chosen from listing photos, named and linked), restores North Island Park's location line (Google Docs had turned the text between two "$" signs into an equation) and fixes the chalet price ($50,000 → $500,000). All other rows are as drafted. `scripts/docx_to_html.py` renders it as the third part of the document block and copies it to `assets/buybox/BuyBox-Island-Park-Medium-Cabins.docx`.
+- **Research.** The 38 3BR homes were new: `research/buybox/thumbs_ids.py` (first 8 photos, or 24 for comp candidates), `look_raw_bb3.py` (classified by eye, merged into `look.json`; one listing 404), reviews via `fetch_reviews.js` (888 reviews), `library_spec_bb3.py` (amenity library `bb3` + `bb3_*` feature photos, checked on a preview sheet).
+- **Build.** `build_buybox.py` adds `df.in3`, `seg.bb3` (capacity × bedroom matrix, overlap with Large Houses, doc tiers, areas, hotspots, amenities, top 10, guests), `design3` (chalet/A-frame, updated cabin, traditional, unclassified), `levels3`, `valueAdd.bb3` (standard or dated interiors already earning $80k+), `refs.bb3` (read from the completed document's links), and `fin.fit`: break-even revenue fitted linearly across the 11 sheets with a down payment (r² 0.96), used for the price test because no sheet is a medium cabin.
+- **Ladders.** `js/buybox/bb-ladder.js` now serves both ladders: every square shows the home's Sleeps value, with bedroom and sleeps filters, a live median summary by design group, bedrooms and capacity, and each band's capacity range and summary.
+

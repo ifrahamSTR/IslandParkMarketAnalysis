@@ -1,6 +1,7 @@
-"""Render ../BuyBox-Island Park.docx into buybox.html (the collapsible
-"Original buy-box document" block) and copy the .docx next to the page for
-download.
+"""Render ../BuyBox-Island Park.docx (Buy Boxes 1 and 2) and
+../BuyBox-Island Park - Medium Cabins.docx (Buy Box 3, completed 2026-12-03 by
+research/buybox/complete_bb3_docx.py) into buybox.html (the collapsible
+buy-box document block) and copy both .docx files next to the page for download.
 
 The DOCX holds two tables: the 4BR+ "2nd BuyBox" first, then the 1-2BR
 "1st BuyBox". The page shows them in buy-box order (1st, then 2nd); nothing
@@ -21,16 +22,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent
 SRC = WEB.parent / "BuyBox-Island Park.docx"
+SRC3 = WEB.parent / "BuyBox-Island Park - Medium Cabins.docx"
 PAGE = WEB / "buybox.html"
 DOC_OUT = WEB / "assets" / "buybox" / "BuyBox-Island-Park.docx"
+DOC3_OUT = WEB / "assets" / "buybox" / "BuyBox-Island-Park-Medium-Cabins.docx"
 START, END = "<!-- BUYBOX-DOC:START (scripts/docx_to_html.py) -->", "<!-- BUYBOX-DOC:END -->"
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 
 
-def load():
-    z = zipfile.ZipFile(SRC)
+def load(src=SRC):
+    z = zipfile.ZipFile(src)
     doc = ET.fromstring(z.read("word/document.xml"))
     rels = ET.fromstring(z.read("word/_rels/document.xml.rels"))
     rmap = {r.get("Id"): r.get("Target") for r in rels}
@@ -164,17 +167,23 @@ def table_html(tbl, rmap):
     return "".join(out)
 
 
-def main():
-    doc, rmap = load()
-    body = doc.find(W + "body")
+def blocks_of(src):
+    doc, rmap = load(src)
     blocks = []  # ("p", html, size) | ("tbl", html)
-    for ch in body:
+    for ch in doc.find(W + "body"):
         if ch.tag == W + "p":
             h = para_html(ch, rmap)
             if h:
                 blocks.append(("p", h, para_size(ch)))
         elif ch.tag == W + "tbl":
             blocks.append(("tbl", table_html(ch, rmap)))
+    return blocks
+
+
+def main():
+    blocks = blocks_of(SRC)
+    blocks3 = blocks_of(SRC3)
+    assert sum(b[0] == "tbl" for b in blocks3) == 1
     tables = [i for i, b in enumerate(blocks) if b[0] == "tbl"]
     assert len(tables) == 2, tables
     part_2nd = blocks[: tables[0] + 1]           # "2nd BuyBox" (4BR+), first in the file
@@ -195,14 +204,16 @@ def main():
 
     frag = (render(part_1st, "Buy Box 1 · Couples Retreat (1–2BR) · the document’s “1st BuyBox”", "doc-bb1") +
             render(part_2nd, "Buy Box 2 · Large Houses (4BR+) · the document’s “2nd BuyBox”, first in the .docx file", "doc-bb2") +
+            render(blocks3, "Buy Box 3 · Medium Cabins (3–5BR, 2+ baths, sleeps 6–11) · the document’s “3rd BuyBox”, a separate .docx", "doc-bb3") +
             "".join('<p class="docx-subtitle">' + b[1] + "</p>" for b in tail if b[0] == "p"))
     page = PAGE.read_text(encoding="utf-8")
     a, b = page.index(START) + len(START), page.index(END)
     PAGE.write_text(page[:a] + "\n" + frag + "\n" + page[b:], encoding="utf-8")
     DOC_OUT.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SRC, DOC_OUT)
+    shutil.copyfile(SRC3, DOC3_OUT)
     links = re.findall(r'<a href="([^"]+)"', frag)
-    print("doc fragment", len(frag), "chars,", len(links), "links; copied", DOC_OUT.name)
+    print("doc fragment", len(frag), "chars,", len(links), "links; copied", DOC_OUT.name, DOC3_OUT.name)
 
 
 if __name__ == "__main__":

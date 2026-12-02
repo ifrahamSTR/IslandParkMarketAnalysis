@@ -14,6 +14,8 @@ the rest of the site uses:
   Only aggregate counts reach the page; no review text or reviewer data.
 - ../research/buybox/ref_photos/: photos of the 18 design references in
   BuyBox-Island Park.docx; the chosen ones are resized into assets/buybox/photos/.
+- ../BuyBox-Island Park - Medium Cabins.docx (Buy Box 3, completed 2026-12-03):
+  its Airbnb links are read here, so the page's Medium Cabins comps are the document's.
 
 Run: python scripts/build_buybox.py   (str env: needs pandas, scikit-learn, Pillow)
 """
@@ -76,7 +78,10 @@ for f in FLAGS:
 
 df["bedN"] = df["Bedrooms"].astype(int)
 df["bucket"] = np.select([df.bedN <= 1, df.bedN == 2, df.bedN == 3, df.bedN == 4, df.bedN == 5], ["1BR", "2BR", "3BR", "4BR", "5BR"], "6BR+")
-df["box"] = np.select([df.bedN <= 2, df.bedN >= 4], ["bb1", "bb2"], "none")
+# Buy Box 3 (Medium Cabins): 3-5BR, 2+ baths, sleeps 6-11. Its 4-5BR homes are also in
+# Buy Box 2 (box stays "bb2", in3 marks them); its 3BR homes get box "bb3".
+df["in3"] = df.bedN.between(3, 5) & (df["Baths"] >= 2) & df["Sleeps"].between(6, 11)
+df["box"] = np.select([df.bedN <= 2, df.bedN >= 4, df.in3], ["bb1", "bb2", "bb3"], "none")
 QUAL = {"Good Data": "Good", "Possibly Good Data": "Possibly Good"}
 
 # ---------------------------------------------------------------------------
@@ -109,6 +114,33 @@ REFS = {
     ],
 }
 REF_IDS = {rid: (box, i) for box, lst in REFS.items() for i, (_, rid, _, _) in enumerate(lst)}
+
+
+def docx_refs3():
+    """Medium Cabins comps: every Airbnb link in the completed document, with the rows
+    and example columns that cite it (style1/style2, yard, top1/top2/top3)."""
+    import zipfile
+    import xml.etree.ElementTree as ET
+    Wn = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    Rn = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+    z = zipfile.ZipFile(PROJ / "BuyBox-Island Park - Medium Cabins.docx")
+    doc = ET.fromstring(z.read("word/document.xml"))
+    rmap = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("word/_rels/document.xml.rels"))}
+    roles = {"Architectural Style": ["style1", "style2"], "Backyard/Deck Size": ["yard"], "Design / Top Designs": ["top1", "top2", "top3"]}
+    out = {}
+    for tr in doc.iter(Wn + "tr"):
+        tcs = tr.findall(Wn + "tc")
+        sub = "".join(t.text or "" for t in tcs[1].iter(Wn + "t")).strip() if len(tcs) > 1 else ""
+        for col, role in enumerate(roles.get(sub, [])):
+            for h in tcs[3 + col].iter(Wn + "hyperlink"):
+                m = re.search(r"/rooms/(\d+)", rmap.get(h.get(Rn + "id"), ""))
+                if m:
+                    out.setdefault(m.group(1), []).append(role)
+    return out
+
+
+REFS3 = docx_refs3()
+assert len(REFS3) == 15, len(REFS3)
 
 
 def export_photos():
@@ -172,13 +204,14 @@ def review_signals():
             t = rv.get("text") or ""
             hit = {k: bool(rx.search(t)) for k, rx in RXC.items()}
             party = ("family" if (hit["kids"] or hit["multi"]) else "friends" if hit["friends"] else "couple" if hit["couple"] else None)
-            rows.append({"rid": l.rid, "bucket": l.bucket, "box": l.box, "date": (rv.get("date") or "")[:10], "party": party, **hit})
+            rows.append({"rid": l.rid, "bucket": l.bucket, "box": l.box, "in3": bool(l.in3), "date": (rv.get("date") or "")[:10], "party": party, **hit})
     rv = pd.DataFrame(rows)
-    out = {"source": "The 24 most recent Airbnb reviews of each 1–2BR and 4BR+ listing, collected 2026-12-01",
+    out = {"source": "The 24 most recent Airbnb reviews of each 1–2BR, 4BR+ and Medium Cabins listing, collected 2026-12-01 (3BR homes 2026-12-03)",
            "dateMin": rv["date"][rv["date"] > ""].min(), "dateMax": rv["date"].max(),
            "share2026JunNov": r1(100 * rv["date"].between("2026-06-01", "2026-11-30").mean()), "groups": {}}
     groups = {"bb1": rv.box == "bb1", "1BR": rv.bucket == "1BR", "2BR": rv.bucket == "2BR",
-              "bb2": rv.box == "bb2", "4BR": rv.bucket == "4BR", "5BR+": rv.bucket.isin(["5BR", "6BR+"])}
+              "bb2": rv.box == "bb2", "4BR": rv.bucket == "4BR", "5BR+": rv.bucket.isin(["5BR", "6BR+"]),
+              "bb3": rv.in3, "3BR": rv.in3 & (rv.bucket == "3BR"), "bb3_45": rv.in3 & rv.bucket.isin(["4BR", "5BR"])}
     for g, m in groups.items():
         s = rv[m]
         ident = s["party"].notna()
@@ -363,11 +396,62 @@ seg["bb2"] = {
     "quality": {"good": int((bb2["Data Quality Category"] == "Good Data").sum()), "possibly": int((bb2["Data Quality Category"] == "Possibly Good Data").sum())},
 }
 
+# --- Buy Box 3: Medium Cabins (3-5BR, 2+ BA, sleeps 6-11) --------------------
+bb3 = df[df.in3]
+bb3_rev = bb3["Revenue Potential"]
+b3_3, b3_45 = bb3[bb3.bedN == 3], bb3[bb3.bedN >= 4]
+DOC_TIERS3 = [
+    {"key": "trad", "label": "Traditional wooden cabin", "group": "traditional", "rev": [60000, 80000], "price": [300000, 500000]},
+    {"key": "attr", "label": "Attractive cabin with competitive amenities", "group": "attractive", "rev": [80000, 100000], "price": [400000, 600000]},
+    {"key": "dist", "label": "Modern chalet or distinctive design", "group": "distinct", "rev": [100000, 120000], "price": [500000, 750000]},
+]
+for t in DOC_TIERS3:
+    lo, hi = t["rev"]
+    t.update({"n": int(len(bb3_rev)), "nInBand": band_count(bb3_rev, lo, hi), "nAtLeastLo": band_count(bb3_rev, lo, None),
+              "pctLo": pct_rank(bb3_rev, lo), "pctHi": pct_rank(bb3_rev, hi)})
+CAP3_SLEEPS = [("6–7", 6, 7), ("8", 8, 8), ("9", 9, 9), ("10", 10, 10), ("11", 11, 11)]
+top10_3 = bb3.sort_values("Revenue Potential", ascending=False).head(10)
+b4_all = df[df.bedN == 4]
+d3_all = df[df.bedN == 3]
+seg["bb3"] = {
+    "all": block(bb3),
+    "buckets": {"3BR": block(b3_3), "4BR": block(bb3[bb3.bedN == 4]), "5BR": block(bb3[bb3.bedN == 5]), "4–5BR": block(b3_45)},
+    "sizeCut": {"3BR": size_thresholds(df["size"] == "3BR"), "4BR": size_thresholds(df["size"] == "4BR")},
+    "docTiers": DOC_TIERS3,
+    # sleeping capacity x bedrooms: the 3BR-vs-4BR comparison at equal capacity
+    "capMatrix": [{"label": lab, "all": block(bb3[bb3.Sleeps.between(lo, hi)]),
+                   **{f"{b}BR": block(bb3[(bb3.bedN == b) & bb3.Sleeps.between(lo, hi)]) for b in (3, 4, 5)}} for lab, lo, hi in CAP3_SLEEPS],
+    "capBands": {k: {"3BR": block(b3_3[b3_3.Sleeps.between(lo, hi)]), "4–5BR": block(b3_45[b3_45.Sleeps.between(lo, hi)]), "all": block(bb3[bb3.Sleeps.between(lo, hi)])}
+                 for k, lo, hi in [("6–8", 6, 8), ("9–11", 9, 11)]},
+    "baths": cap_table(bb3, "Baths", [("2 baths", 2, 2), ("2.5 baths", 2.5, 2.5), ("3+ baths", 3, 99)]),
+    "overlap": {"n": int(len(b3_45)), "n4": int((b3_45.bedN == 4).sum()), "n5": int((b3_45.bedN == 5).sum()),
+                "b4lo": block(b4_all[b4_all.Sleeps <= 11]), "b4hi": block(b4_all[b4_all.Sleeps >= 12]),
+                "d3out": block(d3_all[~d3_all.in3]), "d3big": block(d3_all[d3_all.Sleeps >= 12]), "d3lowBath": block(d3_all[d3_all.Baths < 2]),
+                "top3": int(b3_3.perf.isin(["exc", "comp"]).sum()), "top45": int(b3_45.perf.isin(["exc", "comp"]).sum())},
+    "areas": {b: area_table(d) for b, d in [("all", bb3), ("3BR", b3_3), ("4–5BR", b3_45)]},
+    "areaAbove100": {mc.AREA_SHORT[a]: band_count(bb3.loc[bb3.Area == a, "Revenue Potential"], 100000, None) for a in mc.AREA_ORDER},
+    "locs": {b: loc_table(d) for b, d in [("all", bb3), ("3BR", b3_3), ("4–5BR", b3_45)]},
+    "hot": hot_table(bb3), "hotIn": block(bb3[bb3.hot.notna()]), "hotOut": block(bb3[bb3.hot.isna()]),
+    "lakeNear": {"within2": block(bb3[bb3.lakeKm <= 2]), "beyond2": block(bb3[bb3.lakeKm > 2])},
+    "amen": {b: amen_table(d, ["hot_tub", "fire_pit", "outdoor_dining_area", "sauna", "game_room", "pool_table", "lake_access", "waterfront", "pack_n_play_travel_crib"])
+             for b, d in [("all", bb3), ("3BR", b3_3), ("4–5BR", b3_45)]},
+    "amenRev": {f: {"with": r0(bb3.loc[bb3["f_" + f] == 1, "Revenue Potential"].median()), "without": r0(bb3.loc[bb3["f_" + f] == 0, "Revenue Potential"].median())}
+                for f in ["hot_tub", "fire_pit", "sauna", "outdoor_dining_area", "game_room", "pack_n_play_travel_crib"]},
+    "top10": {"n": 10, "ids": top10_3["rid"].tolist(), "minRev": r0(top10_3["Revenue Potential"].min()),
+              "hot_tub": int(top10_3.f_hot_tub.sum()), "fire_pit": int(top10_3.f_fire_pit.sum()),
+              "lake_access": int(top10_3.f_lake_access.sum()), "waterfront": int(top10_3.f_waterfront.sum()), "sauna": int(top10_3.f_sauna.sum()),
+              "kids": r1(top10_3.pct_stayed_with_kids.mean()), "group": r1(top10_3.pct_group_trip.mean()), "pet": r1(top10_3.pct_stayed_with_a_pet.mean()),
+              "areas": top10_3["Area"].value_counts().to_dict(), "beds": top10_3["bedN"].value_counts().sort_index().to_dict(),
+              "hotspot": int(top10_3.hot.notna().sum())},
+    "demo": {"all": demo(bb3), "3BR": demo(b3_3), "4–5BR": demo(b3_45)},
+    "quality": {"good": int((bb3["Data Quality Category"] == "Good Data").sum()), "possibly": int((bb3["Data Quality Category"] == "Possibly Good Data").sum())},
+}
+
 # Whole-market ladder (1BR ... 6BR+) for the overview chart
 ladder = []
 for b in ["1BR", "2BR", "3BR", "4BR", "5BR", "6BR+"]:
     d = df[df.bucket == b]
-    ladder.append({"bucket": b, "box": "bb1" if b in ("1BR", "2BR") else "none" if b == "3BR" else "bb2", **block(d),
+    ladder.append({"bucket": b, "box": "bb1" if b in ("1BR", "2BR") else "bb3" if b == "3BR" else "bb2", "in3": int(d.in3.sum()), **block(d),
                    "revPerSleep": r0((d["Revenue Potential"] / d["Sleeps"]).median()),
                    "demo": demo(d)})
 
@@ -384,6 +468,7 @@ for _, l in df[df.box != "none"].iterrows():
         "pct": r1(l.pctInSize, 0), "q": QUAL.get(l["Data Quality Category"], l["Data Quality Category"]), "hot": l.hot,
         "f": [f for f in FLAGS if l["f_" + f] == 1], "rt": r1(l.Ratings, 2), "nr": r0(l.Reviews),
         "ref": None if not ref else REFS[ref[0]][ref[1]][0],
+        "in3": bool(l.in3), "ref3": REFS3.get(l.rid),
     })
 
 # Design reference cards
@@ -491,6 +576,21 @@ fin = {
     "midYieldPositive": sorted([(u["yieldMid"], u["cases"]["mid"]["coc"]) for u in uw_rows]),
 }
 
+# Buy Box 3 has no sheet of its own. Its price test uses the sheets' own economics:
+# break-even revenue is close to linear in price across the sheets with a down payment.
+uw_dp = [u for u in uw_rows if not u["noDown"]]
+fit_b, fit_a = np.polyfit([u["price"] for u in uw_dp], [u["breakEven"] for u in uw_dp], 1)
+fit_r2 = float(np.corrcoef([u["price"] for u in uw_dp], [u["breakEven"] for u in uw_dp])[0, 1] ** 2)
+fin["fit"] = {"a": r0(fit_a), "b": round(float(fit_b), 5), "r2": round(fit_r2, 3), "n": len(uw_dp), "sheets": [u["sheet"] for u in uw_dp]}
+fin["priceTable3"] = [{"price": pz, "breakEven": r0(fit_a + fit_b * pz), "screen": r0(pz * 0.2),
+                       "shareBE": r1(100 * (bb3_rev >= fit_a + fit_b * pz).mean(), 0), "nBE": int((bb3_rev >= fit_a + fit_b * pz).sum()),
+                       "shareScreen": r1(100 * (bb3_rev >= pz * 0.2).mean(), 0)} for pz in [300000, 400000, 500000, 600000, 750000]]
+for t in DOC_TIERS3:
+    t.update({"beLo": r0(fit_a + fit_b * t["price"][0]), "beHi": r0(fit_a + fit_b * t["price"][1]), "supports": [t["rev"][0] * 5, t["rev"][1] * 5]})
+ids3 = set(bb3.rid)
+for u in uw_rows:
+    u["compsIn3"] = sum(1 for i in u["compIds"] if i in ids3)
+
 # Upgrade costs actually budgeted in the sheets' setup lines (amenity work only)
 UPGRADE_RX = [
     ("hot_tub", "Hot tub", r"^hot tub"), ("sauna", "Sauna", r"^sauna"), ("fire_pit", "Fire pit and seating", r"^firepit"),
@@ -515,7 +615,7 @@ for u in upg.values():
 # Words in listing titles (marketing labels, not verified styles)
 title_words = {}
 for key, rx in [("aframe", r"a-?\s?frame"), ("lodge", r"\blodge\b"), ("cabin", r"\bcabin\b"), ("chalet", r"\bchalet\b")]:
-    for box, d in [("bb1", bb1), ("bb2", bb2)]:
+    for box, d in [("bb1", bb1), ("bb2", bb2), ("bb3", bb3)]:
         m = d["Listing_Title"].str.contains(rx, case=False, regex=True)
         title_words[key + "_" + box] = {"n": int(m.sum()), **({"median": r0(d.loc[m, "Revenue Potential"].median()), "idx": r1(d.loc[m, "idx"].median(), 2),
                                        "top": int(d.loc[m, "perf"].isin(["exc", "comp"]).sum()), "henrys": int((d.loc[m, "Area"] == "Henrys Lake").sum())} if m.sum() else {})}
@@ -572,8 +672,28 @@ df["finish"] = df["rid"].map(lambda r: look.get(r, {}).get("finish"))
 # value-add comps: top 25% for their size, ordinary or dated finish, not a chalet,
 # not listed as waterfront (photos and flags, not price: acquisition cost is unknown)
 df["sub"] = df["rid"].map(lambda r: look.get(r, {}).get("sub"))
+
+
+# Medium Cabins design groups, after the document's three revenue tiers:
+# distinct = chalet or A-frame; attractive = log cabin or house with an updated interior;
+# traditional = log cabin or house with a standard or dated interior; unclassified = no exterior shown.
+def dgroup(sub, fin):
+    if sub in ("C", "A"):
+        return "distinct"
+    if sub in ("L", "H"):
+        return "attractive" if fin == "updated" else "traditional"
+    return "unclassified"
+
+
+df["dg"] = [dgroup(a, b) for a, b in zip(df["sub"], df["finish"])]
+for rid, g in zip(df.loc[df.in3, "rid"], df.loc[df.in3, "dg"]):
+    look[rid]["dg"] = g
 va = df[(df.box != "none") & df.perf.isin(["exc", "comp"]) & df.finish.isin(["dated", "standard"]) & df["sub"].isin(["L", "H"]) & (df.f_waterfront == 0)]
 value_add = {b: va[va.box == b].sort_values("idx", ascending=False)["rid"].tolist() for b in ["bb1", "bb2"]}
+# Medium Cabins: "achievable" = a standard or dated interior already earning $80k+ (the
+# document's attractive-cabin tier), not listed as waterfront. The 4BR+ rule (ordinary log
+# cabin or house in its size's top quarter) finds too few homes here to read.
+value_add["bb3"] = df[df.in3 & df.finish.isin(["dated", "standard"]) & (df["Revenue Potential"] >= 80000) & (df.f_waterfront == 0)].sort_values("Revenue Potential", ascending=False)["rid"].tolist()
 
 # photos: exterior for every 4BR+ home (ladder) and exterior + interior for the value-add comps
 for rid, c in look_raw.items():
@@ -581,9 +701,9 @@ for rid, c in look_raw.items():
         continue
     box = df.loc[df.rid == rid, "box"].iloc[0]
     want = []
-    if c.get("e") is not None and (box == "bb2" or rid in value_add["bb1"]):
+    if c.get("e") is not None and (box in ("bb2", "bb3") or rid in value_add["bb1"]):
         want.append(("ext", c["e"]))
-    if c.get("i") is not None and (rid in value_add["bb1"] or rid in value_add["bb2"]):
+    if c.get("i") is not None and (rid in value_add["bb1"] or rid in value_add["bb2"] or rid in value_add["bb3"] or (box in ("bb2", "bb3") and c.get("e") is None)):
         want.append(("int", c["i"]))
     for role, k in want:
         dst = LADDER_OUT / f"{rid}-{role}.jpg"
@@ -650,6 +770,7 @@ def mini(d):
 ordinary = df[(df.box != "none") & df["sub"].isin(["L", "H"]) & df.finish.isin(["dated", "standard"])]
 prime = (ordinary.Area == "Henrys Lake") | ordinary.hot.notna()
 va_stats = {b: {"all": mini(ordinary[ordinary.box == b]), "prime": mini(ordinary[(ordinary.box == b) & prime]), "rest": mini(ordinary[(ordinary.box == b) & ~prime])} for b in ["bb1", "bb2"]}
+va_stats["bb3"] = {"all": mini(ordinary[ordinary.in3]), "prime": mini(ordinary[ordinary.in3 & prime]), "rest": mini(ordinary[ordinary.in3 & ~prime])}
 # what the underwriting sheets' comps look like
 uw_comp_look = {}
 for b in ["bb1", "bb2"]:
@@ -658,14 +779,57 @@ for b in ["bb1", "bb2"]:
     uw_comp_look[b] = {"n": len(ids), "classified": len(lk), "updated": sum(x.get("finish") == "updated" for x in lk), "chalet": sum(x["style"] == "chalet" for x in lk),
                        "dated": sum(x.get("finish") == "dated" for x in lk)}
 look_summary = {b: {s: int(((df.box == b) & (df["style"] == s)).sum()) for s in ["chalet", "other", "unclassified"]} for b in ["bb1", "bb2"]}
-finish_summary = {b: {f: int(((df.box == b) & (df.finish == f)).sum()) for f in ["dated", "standard", "updated"]} for b in ["bb1", "bb2"]}
-finish_perf = {b: {f: grp_stats(df[(df.box == b) & (df.finish == f)]) for f in ["dated", "standard", "updated"]} for b in ["bb1", "bb2"]}
+BOXMASK = {"bb1": df.box == "bb1", "bb2": df.box == "bb2", "bb3": df.in3}
+finish_summary = {b: {f: int((BOXMASK[b] & (df.finish == f)).sum()) for f in ["dated", "standard", "updated"]} for b in ["bb1", "bb2", "bb3"]}
+finish_perf = {b: {f: grp_stats(df[BOXMASK[b] & (df.finish == f)]) for f in ["dated", "standard", "updated"]} for b in ["bb1", "bb2", "bb3"]}
+
+# --- Medium Cabins: design groups, ladder levels, value-add, comps ---------------------------
+DG3 = ["distinct", "attractive", "traditional", "unclassified"]
+b3d = df[df.in3]
+look_summary["bb3"] = {g: int((b3d.dg == g).sum()) for g in DG3}
+
+
+def grp3(d):
+    return {**grp_stats(d), "hot_tub": r1(100 * d.f_hot_tub.mean(), 0) if len(d) else None, "three": r1(100 * (d.bedN == 3).mean(), 0) if len(d) else None,
+            "baths3": r1(100 * (d.Baths >= 3).mean(), 0) if len(d) else None, "sleeps10": r1(100 * (d.Sleeps >= 10).mean(), 0) if len(d) else None}
+
+
+design3 = {g: {**grp3(b3d[b3d.dg == g]), "by": {"3BR": grp3(b3d[(b3d.dg == g) & (b3d.bedN == 3)]), "4–5BR": grp3(b3d[(b3d.dg == g) & (b3d.bedN >= 4)])},
+               "noHot": grp3(b3d[(b3d.dg == g) & b3d.hot.isna()])} for g in DG3}
+design3["distinct"]["updatedOnly"] = grp3(b3d[(b3d.dg == "distinct") & (b3d.finish == "updated")])
+design3["distinct"]["notUpdated"] = grp3(b3d[(b3d.dg == "distinct") & (b3d.finish != "updated")])
+design3["chalet"] = grp3(b3d[b3d["sub"] == "C"])
+design3["aframe"] = grp3(b3d[b3d["sub"] == "A"])
+LEVELS3 = [("Under $60k", 0, 60000), ("$60–80k", 60000, 80000), ("$80–100k", 80000, 100000), ("$100–120k", 100000, 120000), ("$120k+", 120000, 1e9)]
+
+
+def level_profile3(d):
+    if not len(d):
+        return {"n": 0}
+    return {"n": int(len(d)), **{g: int((d.dg == g).sum()) for g in DG3}, "sleeps": r1(d.Sleeps.median()), "three": int((d.bedN == 3).sum()),
+            "baths3": r1(100 * (d.Baths >= 3).mean(), 0), "hot_tub": r1(100 * d.f_hot_tub.mean(), 0), "sauna": r1(100 * d.f_sauna.mean(), 0),
+            "hotspot": r1(100 * d.hot.notna().mean(), 0), "near": r1(100 * (d["loc"] == "Under 25 km").mean(), 0),
+            "updated": r1(100 * (d.finish == "updated").mean(), 0), "dated": r1(100 * (d.finish == "dated").mean(), 0),
+            "reviews": r0(d.Reviews.median()), "rating": r1(d.Ratings.median(), 2)}
+
+
+levels3 = [{"label": lab, "lo": lo, "hi": None if hi > 1e8 else hi, **level_profile3(b3d[(b3d["Revenue Potential"] >= lo) & (b3d["Revenue Potential"] < hi)])} for lab, lo, hi in LEVELS3]
+refs3_rows = []
+for rid, roles in REFS3.items():
+    l = df[df.rid == rid].iloc[0]
+    refs3_rows.append({"id": rid, "roles": roles, "title": l["Listing_Title"], "url": f"https://www.airbnb.com/rooms/{rid}", "br": int(l.bedN), "ba": float(l.Baths), "sl": int(l.Sleeps),
+                       "rev": r0(l["Revenue Potential"]), "adr": r0(l.ADR), "occ": r1(100 * l.Occupancy, 0), "perf": l.perf, "vs": r1(l.idx, 2), "area": l.Area, "hot": l.hot,
+                       "ys": r1(l[mc.DIST_COL]), "dg": l.dg, "finish": l.finish, "f": [f for f in FLAGS if l["f_" + f] == 1], "rt": r1(l.Ratings, 2), "nr": r0(l.Reviews)})
+refs_out["bb3"] = sorted(refs3_rows, key=lambda r: -r["rev"])
+r3df = df[df.rid.isin(REFS3)]
+refs_summary["bb3"] = {"n": len(r3df), "median": r0(r3df["Revenue Potential"].median()), "segMedian": r0(bb3_rev.median()),
+                       "top25": int(r3df.perf.isin(["exc", "comp"]).sum()), "hot": int(r3df.hot.notna().sum())}
 
 # ---------------------------------------------------------------------------
 data = {
     "upgrades": upg, "titleWords": title_words,
     "look": {r: v for r, v in look.items()}, "lookSummary": look_summary, "finishSummary": finish_summary, "finishPerf": finish_perf,
-    "valueAdd": value_add, "library": library, "levels": levels, "styleCmp": cmp_style, "vaStats": va_stats, "uwCompLook": uw_comp_look, "featPhotos": feat_photos,
+    "valueAdd": value_add, "library": library, "levels": levels, "levels3": levels3, "design3": design3, "styleCmp": cmp_style, "vaStats": va_stats, "uwCompLook": uw_comp_look, "featPhotos": feat_photos,
     "generated": pd.Timestamp.now().strftime("%Y-%m-%d"), "snapshot": mc.SNAPSHOT, "n": int(len(df)),
     "market": {"median": r0(df["Revenue Potential"].median()), "p75": r0(P75), "p90": r0(P90)},
     "sizeCuts": {k: {kk: r0(vv) for kk, vv in v.items()} for k, v in q.to_dict("index").items()},

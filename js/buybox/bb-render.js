@@ -1,5 +1,5 @@
 /**
- * Buy Boxes page renderer: overview, the two deep dives (same eight parts each),
+ * Buy Boxes page renderer: overview, the three deep dives (same seven parts each),
  * and the closing justification. Content and reads: bb-content.js; data: BB.
  */
 (function () {
@@ -40,8 +40,8 @@
   // =========================================================================
   function renderHero() {
     $("bbx-hero-sub").innerHTML = "The buy-box document sets the criteria. This page tests each one against the " + BB.n + " entire homes in Island Park’s cleaned market data (snapshot " + BB.snapshot +
-      "), the document’s own design references, the 13 underwriting sheets and " + BB.reviews.groups.bb1.reviews.toLocaleString() + " + " + BB.reviews.groups.bb2.reviews.toLocaleString() + " recent guest reviews.";
-    $("bbx-hero-boxes").innerHTML = ["bb1", "bb2"].map((k) => {
+      "), the documents’ own design references, the 13 underwriting sheets and " + (BB.reviews.groups.bb1.reviews + BB.reviews.groups.bb2.reviews + BB.reviews.groups["3BR"].reviews).toLocaleString() + " recent guest reviews.";
+    $("bbx-hero-boxes").innerHTML = ["bb1", "bb2", "bb3"].map((k) => {
       const b = BBC.boxes[k];
       return '<a class="bbx-herobox" href="#' + k + '"><div class="bbx-herobox__eyebrow">Buy Box ' + b.num + '</div><div class="bbx-herobox__name">' + b.name + " · " + b.sizeLabel + '</div><div class="bbx-herobox__specs">' +
         b.hero.map((h, i) => '<span class="bbx-pill' + (i >= 2 ? " bbx-pill--gold" : "") + '">' + h + "</span>").join("") + "</div></a>";
@@ -62,46 +62,50 @@
   // Overview
   // =========================================================================
   function renderOverview() {
-    const s1 = BB.seg.bb1, s2 = BB.seg.bb2, t1 = s1.target, tiers = s2.docTiers;
-    $("ov-lede").innerHTML = "Rows above the shaded line are the document’s criteria; the shaded rows are what the market data shows for the same bedroom counts.";
+    const s1 = BB.seg.bb1, s2 = BB.seg.bb2, s3 = BB.seg.bb3, t1 = s1.target, tiers = s2.docTiers;
+    $("ov-lede").innerHTML = "Rows above the shaded line are the documents’ criteria; the shaded rows are what the market data shows for the same homes. Medium Cabins is defined by capacity, so it shares its 4–5BR homes with Large Houses (" + s3.overlap.n + " homes sleep 11 or fewer).";
     const rows = [
-      ["Property", "1–2 bedrooms, 1–1.5 baths", "4+ bedrooms, 2.5+ baths preferred"],
-      ["Sleeps", "2–6, couples first", "10–16+ (12–16+ prioritised)"],
-      ["Design", "A-frames, hybrid A-frames, traditional wooden and small mountain cabins", "Mountain chalets, timber lodges, contemporary rustic homes, traditional wooden cabins"],
-      ["Must-have amenities", "Hot tub, fire pit, outdoor dining area", "Hot tub, fire pit, outdoor dining, BBQ grill, indoor game room"],
-      ["Target travellers", "Couples visiting Yellowstone, anniversaries, quiet nature trips; small families and groups of 3–4 in 2BRs", "Families with children, multi-generational and multi-family trips, groups of friends; snowmobile, fishing and ATV groups"],
-      ["Priority locations", "Macks Inn & Big Springs; North Island Park & Henrys Lake", "Henrys Lake east and the northern US-20 corridor (4BR); reservoir south shore and northeast arm (5BR+)"],
-      ["Revenue target", "$70k–$100k", "$80–100k traditional 4BR · $100–130k 4BR chalet · $110–150k 5BR+ · $150k+ exceptional"],
-      ["Purchase price", "$250k–$400k preferred; up to $520k for positive cash on cash", "$400–700k traditional 4BR · $500–850k 4BR chalet · $600k–$1M 5BR+"],
+      ["Property", "1–2 bedrooms, 1–1.5 baths", "3–5 bedrooms, 2+ baths", "4+ bedrooms, 2.5+ baths preferred"],
+      ["Sleeps", "2–6, couples first", "6–11", "10–16+ (12–16+ prioritised)"],
+      ["Design", "A-frames, hybrid A-frames, traditional wooden and small mountain cabins", "Traditional wooden cabins, attractive modern rustic cabins, modern chalets and distinctive designs", "Mountain chalets, timber lodges, contemporary rustic homes, traditional wooden cabins"],
+      ["Must-have amenities", "Hot tub, fire pit, outdoor dining area", "Hot tub, fire pit, outdoor dining, BBQ grill, family-friendly facilities", "Hot tub, fire pit, outdoor dining, BBQ grill, indoor game room"],
+      ["Target travellers", "Couples visiting Yellowstone, anniversaries, quiet nature trips; small families and groups of 3–4 in 2BRs", "Small to medium families, friends and two families together; Yellowstone and outdoor trips", "Families with children, multi-generational and multi-family trips, groups of friends; snowmobile, fishing and ATV groups"],
+      ["Priority locations", "Macks Inn & Big Springs; North Island Park & Henrys Lake", "Henrys Lake east; North Island Park; Macks Inn; reservoir pockets", "Henrys Lake east and the northern US-20 corridor (4BR); reservoir south shore and northeast arm (5BR+)"],
+      ["Revenue target", "$70k–$100k", "$60–80k traditional · $80–100k attractive · $100–120k chalet or distinctive", "$80–100k traditional 4BR · $100–130k 4BR chalet · $110–150k 5BR+ · $150k+ exceptional"],
+      ["Purchase price", "$250k–$400k preferred; up to $520k for positive cash on cash", "$300–500k traditional · $400–600k attractive · $500–750k distinctive", "$400–700k traditional 4BR · $500–850k 4BR chalet · $600k–$1M 5BR+"],
     ];
     const data = [
-      ["Homes in the market", s1.all.n + " (" + s1.buckets["1BR"].n + " 1BR, " + s1.buckets["2BR"].n + " 2BR)", s2.all.n + " (" + s2.buckets["4BR"].n + " 4BR, " + s2.buckets["5BR"].n + " 5BR, " + s2.buckets["6BR+"].n + " 6BR+)"],
-      ["Median revenue", K(s1.buckets["1BR"].median) + " 1BR · " + K(s1.buckets["2BR"].median) + " 2BR", K(s2.buckets["4BR"].median) + " 4BR · " + K(s2.buckets["5BR+"].median) + " 5BR+"],
-      ["Top 25% for size starts at", K(s1.sizeCut["1BR"].p75) + " 1BR · " + K(s1.sizeCut["2BR"].p75) + " 2BR", K(s2.sizeCut["4BR"].p75) + " 4BR · " + K(s2.sizeCut["5BR+"].p75) + " 5BR+"],
-      ["Where the target sits", "$70k is the " + ord(t1.pctLo) + " percentile of 1–2BRs: " + t1.nAtLeastLo + " of " + s1.all.n + " homes earn it", tiers.slice(0, 3).map((t) => K(t.rev[0]) + "–" + K(t.rev[1]) + " = " + ord(t.pctLo) + "–" + ord(t.pctHi) + " pct of " + t.bucket).join(" · ")],
-      ["Underwriting so far", BB.fin.groups.bb1.sheets.length + " sheets (" + BB.fin.groups.bb1.sheets.join(", ") + ") use a 1–2BR couples comp set", BB.fin.groups.bb2.sheets.length + " sheets on 4–5BR homes, $" + Math.round(Math.min(...uw2().map((u) => u.price)) / 1000) + "k–$" + Math.round(Math.max(...uw2().map((u) => u.price)) / 1000) + "k"],
+      ["Homes in the market", s1.all.n + " (" + s1.buckets["1BR"].n + " 1BR, " + s1.buckets["2BR"].n + " 2BR)", s3.all.n + " (" + s3.buckets["3BR"].n + " 3BR, " + s3.overlap.n + " 4–5BR also in Large Houses)", s2.all.n + " (" + s2.buckets["4BR"].n + " 4BR, " + s2.buckets["5BR"].n + " 5BR, " + s2.buckets["6BR+"].n + " 6BR+)"],
+      ["Median revenue", K(s1.buckets["1BR"].median) + " 1BR · " + K(s1.buckets["2BR"].median) + " 2BR", K(s3.all.median) + " (3BR " + K(s3.buckets["3BR"].median) + " · 4–5BR " + K(s3.buckets["4–5BR"].median) + ")", K(s2.buckets["4BR"].median) + " 4BR · " + K(s2.buckets["5BR+"].median) + " 5BR+"],
+      ["Top 25% starts at", K(s1.sizeCut["1BR"].p75) + " 1BR · " + K(s1.sizeCut["2BR"].p75) + " 2BR", K(s3.all.p75) + " for the segment", K(s2.sizeCut["4BR"].p75) + " 4BR · " + K(s2.sizeCut["5BR+"].p75) + " 5BR+"],
+      ["Where the target sits", "$70k is the " + ord(t1.pctLo) + " percentile of 1–2BRs: " + t1.nAtLeastLo + " of " + s1.all.n + " homes earn it", s3.docTiers.map((t) => K(t.rev[0]) + "–" + K(t.rev[1]) + " = " + ord(t.pctLo) + "–" + ord(t.pctHi) + " pct").join(" · "), tiers.slice(0, 3).map((t) => K(t.rev[0]) + "–" + K(t.rev[1]) + " = " + ord(t.pctLo) + "–" + ord(t.pctHi) + " pct of " + t.bucket).join(" · ")],
+      ["Underwriting so far", BB.fin.groups.bb1.sheets.length + " sheets (" + BB.fin.groups.bb1.sheets.join(", ") + ") use a 1–2BR couples comp set", "No sheet of its own; prices tested against the break-even line fitted across " + BB.fin.fit.n + " sheets", BB.fin.groups.bb2.sheets.length + " sheets on 4–5BR homes, $" + Math.round(Math.min(...uw2().map((u) => u.price)) / 1000) + "k–$" + Math.round(Math.max(...uw2().map((u) => u.price)) / 1000) + "k"],
     ];
-    $("ov-compare").innerHTML = '<table class="bbx-compare"><thead><tr><th></th><th><small>Buy Box 1</small>Couples Retreat · 1–2BR</th><th><small>Buy Box 2</small>Large Houses · 4BR+</th></tr></thead><tbody>' +
-      rows.map((r) => "<tr><th>" + r[0] + '<span class="bbx-compare__src">Document</span></th><td data-box="Couples Retreat">' + r[1] + '</td><td data-box="Large Houses">' + r[2] + "</td></tr>").join("") +
-      data.map((r) => '<tr class="is-data"><th>' + r[0] + '<span class="bbx-compare__src">Market data</span></th><td data-box="Couples Retreat">' + r[1] + '</td><td data-box="Large Houses">' + r[2] + "</td></tr>").join("") + "</tbody></table>";
+    // rows are written [label, Couples Retreat, Medium Cabins, Large Houses]; shown in box order 1, 2, 3
+    const COLS = [[1, "Couples Retreat"], [3, "Large Houses"], [2, "Medium Cabins"]];
+    const cells = (r) => COLS.map(([i, nm]) => '<td data-box="' + nm + '">' + r[i] + "</td>").join("");
+    $("ov-compare").innerHTML = '<table class="bbx-compare bbx-compare--3"><thead><tr><th></th><th><small>Buy Box 1</small>Couples Retreat · 1–2BR</th><th><small>Buy Box 2</small>Large Houses · 4BR+</th><th><small>Buy Box 3</small>Medium Cabins · sleeps 6–11</th></tr></thead><tbody>' +
+      rows.map((r) => "<tr><th>" + r[0] + '<span class="bbx-compare__src">Document</span></th>' + cells(r) + "</tr>").join("") +
+      data.map((r) => '<tr class="is-data"><th>' + r[0] + '<span class="bbx-compare__src">Market data</span></th>' + cells(r) + "</tr>").join("") + "</tbody></table>";
 
     // ladder table with inline range bars
     const max = 240000;
     const lad = BB.ladder.map((r) => {
       const pos = (v) => (100 * Math.min(v, max) / max).toFixed(1) + "%";
       const bar = '<div class="bbx-range" title="P25–P75 ' + K(r.p25) + "–" + K(r.p75) + ", median " + K(r.median) + ", P90 " + K(r.p90) + '"><div class="bbx-range__track"></div><div class="bbx-range__iqr" style="left:' + pos(r.p25) + ";width:calc(" + pos(r.p75) + " - " + pos(r.p25) + ')"></div><div class="bbx-range__med" style="left:' + pos(r.median) + '"></div><div class="bbx-range__p90" style="left:' + pos(r.p90) + '"></div></div>';
-      const tag = r.box === "bb1" ? '<span class="bbx-boxtag">Box 1</span>' : r.box === "bb2" ? '<span class="bbx-boxtag">Box 2</span>' : '<span class="bbx-boxtag" style="background:#eef0ef;color:#5A6B78">not a box</span>';
+      const tag = (r.box === "bb1" ? '<span class="bbx-boxtag">Box 1</span>' : r.box === "bb2" ? '<span class="bbx-boxtag">Box 2</span>' : "") + (r.in3 ? '<span class="bbx-boxtag bbx-boxtag--3" title="' + r.in3 + " of " + r.n + ' homes have 2+ baths and sleep 6–11">Box 3 · ' + r.in3 + "</span>" : "");
       return '<tr class="is-' + r.box + '"><th>' + r.bucket + tag + "</th><td>" + r.n + '</td><td class="bbx-bar-cell">' + bar + "</td><td>" + K(r.median) + "</td><td>" + M(r.adr) + "</td><td>" + BBX.pct(r.occ) + "</td><td>" + r.sleeps + "</td><td>" + BBX.pct(r.demo.kids) + "</td><td>" + BBX.pct(r.demo.group) + "</td><td>" + BBX.pct(r.demo.other) + "</td></tr>";
     });
     const r1 = ladderRow("1BR"), r5 = ladderRow("5BR"), r6 = ladderRow("6BR+");
     const d1 = BB.seg.bb1.locs["2BR"], d5 = BB.seg.bb2.locs["5BR+"];
     $("ov-why").innerHTML =
       table([{ t: "Bedrooms", l: 1 }, "Homes", { t: "Revenue: P25–P75 bar, median line, P90 ring ($0–$240k)", l: 1 }, "Median", "ADR", "Occupancy", "Sleeps (median)", "Reviews: with kids", "Group trip", "Other"], lad, "bbx-ladder") +
-      '<p class="caption">Guest-mix columns are the average share of each listing’s reviews carrying Airbnb’s trip tags (the market page’s Section 5 method). 3BR (63 homes) sits between the two boxes and is not a target.</p>' +
+      '<p class="caption">Guest-mix columns are the average share of each listing’s reviews carrying Airbnb’s trip tags (the market page’s Section 5 method). “Box 3 · n” counts the homes of that size in Medium Cabins (2+ baths, sleeps 6–11).</p>' +
       '<div class="bbx-why">' +
       why("Different price points and economics", "Median revenue climbs from " + K(r1.median) + " (1BR) to " + K(r5.median) + " (5BR), and nightly rates from " + M(r1.adr) + " to " + M(r5.adr) + ". The 1BR fills more nights (" + BBX.pct(r1.occ) + ") than the largest homes (" + BBX.pct(r6.occ) + " at 6BR+): the small cabin sells more nights at a lower rate, the large house fewer nights at a much higher one.") +
       why("Different guests", "In 1BR listings " + BBX.pct(r1.demo.other) + " of reviews carry no kids, group or pet tag, and in reviews that say who came, " + BBX.pct(BB.reviews.groups["1BR"].party.couple) + " are couples. At 5BR+, " + BBX.pct(BB.seg.bb2.demo["5BR+"].kids) + " of reviews are tagged “stayed with kids” and " + BBX.pct(BB.seg.bb2.demo["5BR+"].group) + " “group trip”.") +
       why("Location pays differently", "A 2BR within 25 km of the West Entrance earns " + X(loc(d1, "Under 25 km").idx) + " the 2BR median (" + loc(d1, "Under 25 km").n + " homes) and " + X(loc(d1, "35 km+").idx) + " beyond 35 km (" + loc(d1, "35 km+").n + "). For 5BR+ distance barely matters (" + d5.map((r) => X(r.idx)).join(" / ") + "); two specific pockets carry their premium.") +
+      why("The middle is about capacity, not bedrooms", "Medium Cabins is the 3BR middle plus the 4–5BRs that sleep 11 or fewer. At equal capacity the bedroom count adds little: 3BRs sleeping 10 earn " + K(BB.seg.bb3.capMatrix.find((x) => x.label === "10")["3BR"].median) + ", 4BRs sleeping 10 " + K(BB.seg.bb3.capMatrix.find((x) => x.label === "10")["4BR"].median) + ". 4BRs pull ahead only once they sleep 12+ (" + K(BB.seg.bb3.overlap.b4hi.median) + "), which is the Large Houses product.") +
       why("A different standard kit", "A hot tub is in " + BBX.pct(amen(BB.seg.bb1.amen.all, "hot_tub").prev) + " of 1–2BRs but " + BBX.pct(amen(BB.seg.bb2.amen["5BR+"], "hot_tub").prev) + " of 5BR+; a game room in " + BBX.pct(amen(BB.seg.bb1.amen.all, "game_room").prev) + " vs " + BBX.pct(amen(BB.seg.bb2.amen["5BR+"], "game_room").prev) + ". A small cabin competes on privacy, setting and its outdoor scene; a large house on capacity and group amenities.") +
       "</div>";
   }
@@ -118,19 +122,20 @@
       '<dl class="bbx-spec">' + b.spec.map((s) => "<dt>" + s[0] + "</dt><dd>" + s[1] + "</dd>").join("") + "</dl></div>" +
       '<nav class="bbx-subnav" aria-label="Buy Box ' + b.num + ' parts">' + [["revenue", "Revenue"], ["design", "Design"], ["amenities", "Amenities & outdoor"], ["location", "Location"], ["guests", "Guests"], ["financials", "Financials"], ["risks", "Risks"]]
         .map((x) => '<a href="#' + b.id + "-" + x[0] + '">' + x[1] + "</a>").join("") +
-      '<a class="bbx-subnav__switch" href="#' + (b.id === "bb1" ? "bb2" : "bb1") + '" data-box="' + (b.id === "bb1" ? "bb2" : "bb1") + '">Switch to ' + BBC.boxes[b.id === "bb1" ? "bb2" : "bb1"].name + " ⇄</a></nav>";
+      ["bb1", "bb2", "bb3"].filter((k) => k !== b.id).map((k, i) => '<a class="bbx-subnav__switch' + (i ? " bbx-subnav__switch--2" : "") + '" href="#' + k + '" data-box="' + k + '">' + BBC.boxes[k].name + " ⇄</a>").join("") + "</nav>";
   }
 
   // ---- side-by-side picker; one deep dive at a time ----
   let current = "bb1";
   function renderPicker() {
-    const s1 = BB.seg.bb1, s2 = BB.seg.bb2, t1 = s1.target;
+    const s1 = BB.seg.bb1, s2 = BB.seg.bb2, s3 = BB.seg.bb3, t1 = s1.target;
     const facts = {
       bb1: ["Market median " + K(s1.all.median) + " · " + s1.all.n + " homes", "$70k target = " + ord(t1.pctLo) + " percentile (" + t1.nAtLeastLo + " homes reach it)", "Guests: couples at 1BR, couples and small families at 2BR"],
       bb2: ["Market median " + K(s2.all.median) + " · " + s2.all.n + " homes", "Tier targets = " + ord(s2.docTiers[0].pctLo) + "–" + ord(s2.docTiers[2].pctHi) + " percentile; $150k+ is the top tenth", "Guests: families first, then groups and multi-family trips"],
+      bb3: ["Segment median " + K(s3.all.median) + " · " + s3.all.n + " homes (" + s3.overlap.n + " shared with Box 2)", "Tier targets = " + ord(s3.docTiers[0].pctLo) + "–" + ord(s3.docTiers[2].pctHi) + " percentile", "3BR = 4BR at the same capacity; finish and location separate the tiers"],
     };
-    const rev = { bb1: "$70–100k", bb2: "$80–150k+" }, price = { bb1: "$250–400k preferred", bb2: "$400k–$1M by type" };
-    $("bbx-pick").innerHTML = ["bb1", "bb2"].map((k) => {
+    const rev = { bb1: "$70–100k", bb2: "$80–150k+", bb3: "$60–120k" }, price = { bb1: "$250–400k preferred", bb2: "$400k–$1M by type", bb3: "$300–750k by type" };
+    $("bbx-pick").innerHTML = ["bb1", "bb2", "bb3"].map((k) => {
       const b = BBC.boxes[k];
       return '<button type="button" role="tab" class="bbx-pickcard" id="tab-' + k + '" data-box="' + k + '" aria-controls="' + k + '">' +
         '<span class="bbx-pickcard__eyebrow">Buy Box ' + b.num + '<span class="bbx-pickcard__state"></span></span>' +
@@ -144,7 +149,7 @@
   function showBox(k, opts) {
     opts = opts || {};
     current = k;
-    ["bb1", "bb2"].forEach((id) => {
+    ["bb1", "bb2", "bb3"].forEach((id) => {
       const on = id === k;
       $(id).hidden = !on;
       const tab = $("tab-" + id);
@@ -160,7 +165,7 @@
     if (opts.updateHash) history.replaceState(null, "", "#" + k);
   }
   // any in-page link into a box opens that box first (header nav, sub-nav, cross-references)
-  function boxOf(hash) { const m = /^#(bb[12])(-|$)/.exec(hash || ""); return m && m[1]; }
+  function boxOf(hash) { const m = /^#(bb[123])(-|$)/.exec(hash || ""); return m && m[1]; }
   function initBoxLinks() {
     document.addEventListener("click", (ev) => {
       const a = ev.target.closest("a[href^='#bb']");
@@ -168,7 +173,7 @@
       const k = boxOf(a.getAttribute("href"));
       if (!k) return;
       ev.preventDefault();
-      if (a.dataset.band && BBX.ladderOpen) BBX.ladderOpen(+a.dataset.band);
+      if (a.dataset.band && BBX.ladderOpen) BBX.ladderOpen(+a.dataset.band, k);
       const whole = a.getAttribute("href") === "#" + k;
       if (k !== current) showBox(k);
       history.replaceState(null, "", a.getAttribute("href"));
@@ -509,7 +514,7 @@
       stat(K(s.sizeCut["4BR"].p90) + " / " + K(s.sizeCut["5BR+"].p90), "top 10% for size starts (4BR / 5BR+)") +
       stat(exc.length + " homes", "earn $150k+; " + excRefs + " are document references", "bbx-stat--gold") + "</div>" +
       '<h4 class="bbx-h4">Revenue ladder: every 4BR+ home in $10k bands</h4>' +
-      '<p class="subsection-lede">All ' + s.all.n + ' 4BR+ homes in the cleaned data, split by what their photos show. Gold tags mark the document’s revenue targets. Open a band to see its homes, chalets beside the rest.</p>' +
+      '<p class="subsection-lede">All ' + s.all.n + ' 4BR+ homes in the cleaned data, split by what their photos show; the number in each square is the home’s sleeping capacity. Filter by bedrooms and capacity to compare homes that sleep the same number across bands and styles. Gold tags mark the document’s revenue targets.</p>' +
       '<div class="bbx-ladder" id="bb2-ladder"></div>' + levelsBlock() +
       '<h4 class="bbx-h4">The document’s revenue tiers against the market</h4>' +
       table([{ t: "Document tier", l: 1 }, "Target", "Compared with", "Percentile of the target range", "Homes in the range", "Homes at or above its floor", { t: "Read", l: 1 }], [
@@ -609,7 +614,13 @@
     sec.innerHTML = h;
 
     const P = BB.points.filter((p) => p.box === "bb2");
-    BBX.ladder($("bb2-ladder"), { targets: [{ lo: 80000, hi: 100000, label: "Trad. 4BR target", size: "4BR" }, { lo: 100000, hi: 130000, label: "4BR chalet target", size: "4BR" }, { lo: 110000, hi: 150000, label: "5BR+ target", size: "5BR+" }, { lo: 150000, hi: null, label: "Exceptional", size: "all" }] });
+    BBX.ladder($("bb2-ladder"), {
+      pts: P, noun: "4BR+ homes", groups: BBX.STYLE, order: ["chalet", "other"], rest: "unclassified", groupOf: (p) => (BB.look[p.id] || {}).style || "unclassified",
+      sizes: [["all", "All 4BR+", () => true], ["4BR", "4BR", (p) => p.br === 4], ["5BR+", "5BR+", (p) => p.br >= 5]],
+      sleeps: [["all", "Any", () => true], ["le10", "≤10", (p) => p.sl <= 10], ["11-13", "11–13", (p) => p.sl >= 11 && p.sl <= 13], ["14-15", "14–15", (p) => p.sl >= 14 && p.sl <= 15], ["16", "16+", (p) => p.sl >= 16]],
+      isRef: (p) => !!p.ref, refTag: () => "Document reference", refLabel: "Document references only", refLegend: "Document reference",
+      targets: [{ lo: 80000, hi: 100000, label: "Trad. 4BR target", size: "4BR" }, { lo: 100000, hi: 130000, label: "4BR chalet target", size: "4BR" }, { lo: 110000, hi: 150000, label: "5BR+ target", size: "5BR+" }, { lo: 150000, hi: null, label: "Exceptional", size: "all" }],
+    });
     BBX.uwChart($("bb2-uw"), withDx(u2), {
       xMin: 380000, xMax: 1020000, xStep: 100000, yMin: 60000, yMax: 160000, yStep: 10000, screen: 0.2, height: 440,
       priceBands: [{ lo: 400000, hi: 700000, label: "Traditional 4BR $400–700k" }, { lo: 500000, hi: 850000, label: "4BR chalet $500–850k" }, { lo: 600000, hi: 1000000, label: "5BR+ $600k–$1M" }],
@@ -619,6 +630,212 @@
     BBX.boxMap($("bb2-map"), {
       box: "bb2", noun: "4BR+ homes", aria: "Map of 4BR+ listings", targets: u2.map((u) => Object.assign({ note: u.notes.map((n) => n.replace(/<[^>]+>/g, "")).join(" ") }, u)),
       buckets: [{ key: "4BR", label: "4BR", match: (p) => p.b === "4BR" }, { key: "5BR", label: "5BR", match: (p) => p.b === "5BR" }, { key: "6BR+", label: "6BR+", match: (p) => p.b === "6BR+" }],
+    });
+  }
+  // =========================================================================
+  // Buy Box 3 · Medium Cabins
+  // =========================================================================
+  const DG_ORDER = ["distinct", "attractive", "traditional", "unclassified"];
+  const dgOf = (p) => (BB.look[p.id] || {}).dg || "unclassified";
+  function compCards(ids, max) {
+    const usedBy = (id) => BB.uw.filter((u) => u.compIds.indexOf(id) >= 0).map((u) => u.sheet);
+    return '<div class="bbx-comps">' + ids.slice(0, max).map((id) => {
+      const p = ptById[id], lk = BB.look[id] || {}, P = BBX.PERF[p.perf];
+      const am = p.f.filter((f) => ["hot_tub", "fire_pit", "sauna", "game_room", "pool_table", "lake_access"].includes(f)).map((f) => BB.flagLabel[f].replace(" (listed)", ""));
+      const sheets = usedBy(id);
+      return '<article class="bbx-comp"><div class="bbx-comp__photos">' + (lk.ext ? shotBtn(lk.ext, nameOf(id) + " · exterior") : "") + (lk.int ? shotBtn(lk.int, nameOf(id) + " · interior") : "") + "</div>" +
+        '<div class="bbx-comp__body"><a href="https://www.airbnb.com/rooms/' + id + '" target="_blank" rel="noopener">' + E(nameOf(id)) + " ↗</a>" +
+        "<div><b>" + M(p.rev) + "</b> · " + p.br + " BR · " + p.ba + " BA · <b>sleeps " + p.sl + "</b></div>" +
+        '<div class="muted"><span class="bbx-dot" style="--c:' + P.color + '"></span>' + P.short + " for its size (" + X(p.vs) + ") · " + E(BBX.areaName(p.area)) + (p.hot ? " · " + E(BBX.hotName(p.hot)) : "") + "</div>" +
+        '<div><span class="bbx-finish bbx-finish--' + lk.finish + '">' + BBX.FINISH[lk.finish] + "</span> " + E(lk.note || "") + "</div>" +
+        (am.length ? '<div class="muted">Listed: ' + am.join(" · ") + "</div>" : "") +
+        (sheets.length ? '<div class="muted">Comp in underwriting sheet' + (sheets.length > 1 ? "s " : " ") + sheets.join(", ") + "</div>" : "") + "</div></article>";
+    }).join("") + "</div>";
+  }
+  function levels3Block() {
+    const L = BB.levels3, G = BBX.DESIGN3, pc = BBX.pct;
+    const row = (lab, f) => "<tr><th>" + lab + "</th>" + L.map((x) => "<td>" + (x.n ? f(x) : "—") + "</td>").join("") + "</tr>";
+    return '<h4 class="bbx-h4">What each level has in common</h4>' +
+      table([{ t: "", l: 1 }].concat(L.map((x) => x.label)), [
+        row("Homes", (x) => x.n), row("Chalet or A-frame / updated / traditional / unclassified", (x) => DG_ORDER.map((g) => x[g]).join(" / ")), row("3BR homes", (x) => x.three),
+        row("Median sleeps", (x) => x.sleeps), row("3+ baths", (x) => pc(x.baths3)), row("Hot tub listed", (x) => pc(x.hot_tub)), row("Sauna listed", (x) => pc(x.sauna)),
+        row("Within 25 km of the West Entrance", (x) => pc(x.near)), row("Inside a revenue hotspot", (x) => pc(x.hotspot)),
+        row("Updated or designer interior", (x) => pc(x.updated)), row("Median reviews", (x) => x.reviews),
+      ], "bbx-levels") + read(BBC.levels3Read());
+  }
+  function design3Block() {
+    const D = BB.design3, G = BBX.DESIGN3, pc = BBX.pct;
+    const row = (lab, f) => "<tr><th>" + lab + "</th>" + DG_ORDER.map((g) => "<td>" + f(D[g]) + "</td>").join("") + "</tr>";
+    const nm = (v) => thin(v.n, K(v.median)) + ' <span class="muted">(' + v.n + ")</span>";
+    return '<p class="subsection-lede">The document’s three design tiers as the photos show them, with what travels with each (location, bathrooms, amenities), so the design isn’t credited for them.</p>' +
+      table([{ t: "", l: 1 }].concat(DG_ORDER.map((g) => '<span class="bbx-sq" style="--c:' + G[g].color + '"></span> ' + G[g].label)), [
+        row("Homes", (v) => v.n), row("Median revenue", (v) => K(v.median)), row("Median vs its size", (v) => X(v.idx)), row("In the top 25% for size", (v) => pc(v.topShare)),
+        row("Median outside the hotspots", (v) => nm(v.noHot)), row("3BR homes: median", (v) => nm(v.by["3BR"])), row("4–5BR homes: median", (v) => nm(v.by["4–5BR"])),
+        row("Inside a revenue hotspot", (v) => pc(v.anyHot)), row("3+ baths", (v) => pc(v.baths3)), row("Hot tub listed", (v) => pc(v.hot_tub)), row("Median reviews", (v) => v.reviews),
+      ]) + '<p class="caption">Chalets alone: ' + K(D.chalet.median) + " (" + D.chalet.n + " homes); A-frames alone: " + K(D.aframe.median) + " (" + D.aframe.n + ", all 3BRs, including the two Awayframes units). Updated cabin = a log cabin or house with an updated or designer interior; traditional = the same with a standard or dated one.</p>" + read(BBC.design3Read());
+  }
+  function refs3Table() {
+    const G = BBX.DESIGN3;
+    const rows = BB.refs.bb3.map((r) => {
+      const band = Math.floor(r.rev / 10000);
+      return '<tr><th class="bbx-refname">' + E(refName(r.id)) + '</th><td class="wrap">' + E(BBC.names[r.id].desc) + '</td><td><span class="bbx-sq" style="--c:' + G[r.dg].color + '"></span> ' + G[r.dg].short + "</td><td>" + r.br + " / " + r.ba + " · " + r.sl + '</td><td><a href="#bb3-ladder" data-band="' + band + '" title="Open its $' + band * 10 + 'k band in the ladder">' + K(r.rev) + " ↑</a></td><td>" + X(r.vs) +
+        '</td><td class="wrap">' + E(r.area) + (r.hot ? ' <span class="muted">· ' + E(hotName(r.hot)) + "</span>" : "") + '</td><td class="wrap">' + r.roles.map((x) => '<span class="bbx-doctag">' + BBC.roles3[x] + "</span>").join(" ") + "</td></tr>";
+    });
+    const rs = BB.refsSummary.bb3;
+    return '<p class="subsection-lede">The comps the completed document cites (Architectural Style, Backyard and Top Designs rows), named as their hosts name them. Click a revenue figure to open that home’s band in the ladder, with its photos.</p>' +
+      table([{ t: "Name", l: 1 }, { t: "What the photos show", l: 1 }, "Design", "BR / BA · sleeps", "Revenue <span class=muted>(opens its band)</span>", "vs size", { t: "Area", l: 1 }, { t: "Cited in the document as", l: 1 }], rows, "data-table--wrap") +
+      read("<p>The " + rs.n + " earn a median " + K(rs.median) + " against " + K(rs.segMedian) + " for the segment; " + rs.top25 + " are in the top 25% for their size and " + rs.hot + " sit in a revenue hotspot. The document labels them by role: top performers, achievable designs with standard interiors, and the $60–80k baseline, so the set shows the range to underwrite, not only the best.</p>");
+  }
+  function cap3Table(s) {
+    const cell = (b) => (b && b.n ? thin(b.n, K(b.median)) + ' <span class="muted">(' + b.n + ")</span>" + (b.n >= 5 ? '<div class="muted">' + M(b.adr) + " · " + BBX.pct(b.occ) + "</div>" : "") : '<span class="muted">—</span>');
+    const rows = s.capMatrix.map((r) => "<tr" + (r.label === "10" ? ' class="is-hi"' : "") + "><th>Sleeps " + r.label + "</th><td>" + cell(r["3BR"]) + "</td><td>" + cell(r["4BR"]) + "</td><td>" + cell(r["5BR"]) + "</td><td>" + cell(r.all) + "</td></tr>");
+    rows.push('<tr class="bbx-sep"><th>Outside the box, for contrast</th><td>Sleeps 12+: ' + cell(s.overlap.d3big) + '</td><td>Sleeps 12+: ' + cell(s.overlap.b4hi) + "</td><td></td><td>3BR with 1–1.5 baths: " + cell(s.overlap.d3lowBath) + "</td></tr>");
+    return table([{ t: "Capacity", l: 1 }, "3BR", "4BR", "5BR", "All"], rows) + '<p class="caption">Median revenue (homes), with median ADR and occupancy where there are five or more. The “4BR · sleeps 12+” cell is all 4BRs in the market that sleep 12 or more, i.e. Large Houses; “3BR · sleeps 12+” is the 3BRs this box leaves out.</p>';
+  }
+  function overlapTable() {
+    const s3 = BB.seg.bb3, s2 = BB.seg.bb2, R = BB.reviews.groups, ov = s3.overlap;
+    const rows = [
+      ["Homes", s3.all.n + " (" + s3.buckets["3BR"].n + " 3BR + " + ov.n + " 4–5BR)", s2.all.n + " (" + ov.n + " of them sleep ≤11 and are also Medium Cabins)"],
+      ["Median sleeps · baths", s3.all.sleeps + " · " + s3.all.baths, s2.all.sleeps + " · " + s2.all.baths],
+      ["Median revenue · ADR · occupancy", K(s3.all.median) + " · " + M(s3.all.adr) + " · " + BBX.pct(s3.all.occ), K(s2.all.median) + " · " + M(s2.all.adr) + " · " + BBX.pct(s2.all.occ)],
+      ["4BRs by capacity", "Sleeping ≤11: " + K(ov.b4lo.median) + " (" + ov.b4lo.n + ")", "Sleeping 12+: " + K(ov.b4hi.median) + " (" + ov.b4hi.n + ")"],
+      ["Design that pays", "An updated interior (" + K(BB.finishPerf.bb3.updated.median) + " vs " + K(BB.finishPerf.bb3.standard.median) + " standard); a chalet or A-frame shell with it", "Capacity and 2.5+ baths first; a chalet shell adds something at 4BR only"],
+      ["Amenities", "Hot tub (essential), fire pit, outdoor dining; sauna and a covered lounge as differentiators; no game room needed", "Hot tub, fire pit and a game room; sauna at 4BR; pool table at 5BR+"],
+      ["Guests (reviews naming a party)", "Families " + BBX.pct(R.bb3.party.family) + " · friends " + BBX.pct(R.bb3.party.friends) + " · couples " + BBX.pct(R.bb3.party.couple), "Families " + BBX.pct(R.bb2.party.family) + " · friends " + BBX.pct(R.bb2.party.friends) + " · couples " + BBX.pct(R.bb2.party.couple)],
+      ["Price bands (document)", "$300–750k by type", "$400k–$1M by type"],
+    ];
+    return table([{ t: "", l: 1 }, { t: "Medium Cabins (Box 3)", l: 1 }, { t: "Large Houses (Box 2)", l: 1 }], rows.map((r) => "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td><td>" + r[2] + "</td></tr>"), "bbx-ovl");
+  }
+  function renderBox3() {
+    const b = BBC.boxes.bb3, s = BB.seg.bb3, R = BB.reviews.groups, D = BB.design3, F = BB.fin;
+    const sec = $("bb3");
+    const m10 = s.capMatrix.find((r) => r.label === "10"), m8 = s.capMatrix.find((r) => r.label === "8"), ov = s.overlap;
+    let h = boxHead(b);
+
+    // 1 Revenue
+    const GRP3 = { trad: [D.traditional, "traditional cabins"], attr: [D.attractive, "updated cabins"], dist: [D.distinct.updatedOnly, "updated chalets and A-frames"] };
+    const tierRow3 = (t, readTxt) => { const g = GRP3[t.key]; return "<tr><th>" + t.label + "</th><td>" + K(t.rev[0]) + "–" + K(t.rev[1]) + "</td><td>" + ord(t.pctLo) + "–" + ord(t.pctHi) + "</td><td>" + t.nInBand + "</td><td>" + t.nAtLeastLo + "</td><td>" + K(g[0].median) + ' <span class="muted">(' + g[0].n + " " + g[1] + ')</span></td><td class="note">' + readTxt + "</td></tr>"; };
+    h += sub("bb3", "revenue", 1, "Revenue ladder: what each level looks like",
+      '<div class="bbx-stats">' +
+      stat(s.all.n, "homes: 3–5BR, 2+ baths, sleeps 6–11 (" + s.buckets["3BR"].n + " 3BR, " + s.buckets["4BR"].n + " 4BR, " + s.buckets["5BR"].n + " 5BR; " + s.quality.good + " Good data)") +
+      stat(K(s.all.median) + " / " + K(s.all.p75), "segment median / top-25% line") +
+      stat(M(s.all.adr) + " · " + BBX.pct(s.all.occ), "median ADR · occupancy") +
+      stat(K(m10["3BR"].median) + " / " + K(m10["4BR"].median), "3BR / 4BR, both sleeping 10 (" + m10["3BR"].n + " / " + m10["4BR"].n + " homes)") +
+      stat(K(s.hotIn.median) + " / " + K(s.hotOut.median), "inside / outside a revenue hotspot (" + s.hotIn.n + " / " + s.hotOut.n + " homes)") +
+      stat(ov.n + " of " + s.all.n, "4–5BRs that are also in Large Houses", "bbx-stat--gold") + "</div>" +
+      '<h4 class="bbx-h4">Revenue ladder: every Medium Cabins home in $10k bands</h4>' +
+      '<p class="subsection-lede">All ' + s.all.n + " homes, split into the document’s three design tiers as the photos show them. The number in each square is the home’s sleeping capacity (the data’s Sleeps field). Filter by bedrooms or capacity to compare like with like; the line above the bands gives the medians for what is selected. Gold tags mark the document’s revenue targets.</p>" +
+      '<div class="bbx-ladder" id="bb3-ladder"></div>' + levels3Block() +
+      '<h4 class="bbx-h4">The document’s revenue tiers against the market</h4>' +
+      table([{ t: "Document tier", l: 1 }, "Target", "Percentile in the segment", "Homes in the range", "At or above its floor", "Median of the matching design group", { t: "Read", l: 1 }], [
+        tierRow3(s.docTiers[0], "Realistic: the segment median sits inside it, and traditional cabins earn about its middle."),
+        tierRow3(s.docTiers[1], "Competitive: the updated-cabin median is in this band; most homes here have a hot tub and sit within 25 km of the park."),
+        tierRow3(s.docTiers[2], "The top tenth: updated chalets and A-frames, mostly in a hotspot. A target for a design-led buy, not a default case."),
+      ], "data-table--wrap") +
+      '<h4 class="bbx-h4">Capacity: can a 3BR compete with a 4BR?</h4>' + cap3Table(s) +
+      read('<p class="bbx-read__title">Yes, at the same sleeping capacity, and the 4BR’s extra bedroom adds no revenue here.</p><p>Sleeping 10, 3BRs earn a median ' + K(m10["3BR"].median) + " (" + m10["3BR"].n + " homes, " + M(m10["3BR"].adr) + " ADR) and 4BRs " + K(m10["4BR"].median) + " (" + m10["4BR"].n + ", " + M(m10["4BR"].adr) + "). At sleeps 8 the 4BRs are a little ahead (" + K(m8["4BR"].median) + " against " + K(m8["3BR"].median) + ", only " + m8["4BR"].n + " homes). 4BRs separate only when they sleep 12+ (" + K(ov.b4hi.median) + "), which is the Large Houses product. Measured against their own size, " + ov.top3 + " of the " + s.buckets["3BR"].n + " 3BRs are in their size’s top quarter against " + ov.top45 + " of the " + ov.n + " 4–5BRs.</p>" +
+        "<p><strong>The acquisition question.</strong> The data has no purchase prices, so it can’t show that 3BRs cost less. What it shows is that the revenue doesn’t require the fourth bedroom: at the 20% gross-yield screen every $10k of revenue supports $50k of price, so a 3BR that sleeps 10 is the better buy whenever it costs less than a 4BR that sleeps 10, and no worse when it costs the same. Check each target’s approved occupancy: a 3BR marketed for 10 needs it.</p>") +
+      '<h4 class="bbx-h4">Where Medium Cabins and Large Houses overlap</h4>' +
+      '<p class="subsection-lede">Neither box is redrawn. The ' + ov.n + " 4–5BRs with 2+ baths that sleep 11 or fewer meet both definitions; here is how the two propositions differ.</p>" + overlapTable() +
+      read("<p><strong>Read a shared home by its capacity.</strong> As a Large House it is under-built: 4BRs sleeping 11 or fewer earn " + K(ov.b4lo.median) + " against " + K(ov.b4hi.median) + " for 4BRs sleeping 12+, and only " + ov.top45 + " of the " + ov.n + " reach their size’s top quarter. As a Medium Cabin it is a normal home. Underwrite it on Medium Cabins revenue and price it accordingly, unless the plan is to add bunks and baths to reach 12+ and run it as a Large House.</p>"));
+
+    // 2 Design
+    h += sub("bb3", "design", 2, "Design and features", design3Block() + featureCols("bb3") +
+      '<h4 class="bbx-h4">Achievable comps: standard interiors already earning $80k+ <span class="title-note">value-add evidence</span></h4>' +
+      '<p class="subsection-lede">' + BB.valueAdd.bb3.length + " homes with a standard or dated interior that already reach the document’s attractive-cabin tier ($80k+), not listed as waterfront. Their purchase prices are not in the data.</p>" +
+      compCards(BB.valueAdd.bb3, 8) + read(BBC.valueAddRead.bb3()) +
+      '<h4 class="bbx-h4">The document’s ' + BB.refs.bb3.length + " comps</h4>" + refs3Table());
+
+    // 3 Amenities
+    const cols3 = [
+      { head: "Share of homes", cell: (f) => { const a = amen(s.amen.all, f); return "<td>" + BBX.pct(a.prev) + ' <span class="muted">(' + a.nWith + ")</span></td>"; } },
+      { head: "Top 25% for size vs the rest", cell: (f) => { const a = amen(s.amen.all, f); return "<td>" + miniBars(a.prevTop, a.prevRest) + "</td>"; } },
+      { head: "Median vs size: with / without", cell: (f) => { const a = amen(s.amen.all, f); return "<td>" + thin(a.nWith, X(a.idxWith)) + " / " + X(a.idxWithout) + "</td>"; } },
+    ];
+    const t10 = s.top10;
+    h += sub("bb3", "amenities", 3, "Amenities and outdoor space", '<p class="subsection-lede">The evidence first, compared within the segment, then what each set-up looks like at medium cabins, from basic to premium.</p>' +
+      amenTable(BBC.amen3, cols3) +
+      '<h4 class="bbx-h4">The document’s figures, checked</h4>' +
+      table([{ t: "Claim in the document", l: 1 }, "Document", "The data"], [
+        ["Waterfront among the top 10 comps", "10%", t10.waterfront + " of 10"], ["Lake access among the top 10", "40%", t10.lake_access + " of 10"], ["Private hot tub among the top 10 (Analyst Notes)", "10 of 10", t10.hot_tub + " of 10"], ["Fire pit among the top 10 (Analyst Notes)", "8 of 10", t10.fire_pit + " of 10"],
+        ["Families with children (average review share)", "≈33%", BBX.pct(s.demo.all.kids, 1)], ["Group travellers", "≈26%", BBX.pct(s.demo.all.group, 1)], ["Pet travellers", "≈7%", BBX.pct(s.demo.all.pet, 1)]].map((r) => "<tr><th>" + r[0] + "</th><td>" + r[1] + '</td><td class="num-strong">' + r[2] + "</td></tr>")) +
+      '<p class="caption">Top 10 = the ten Medium Cabins homes with the highest revenue potential (' + K(t10.minRev) + " and up; " + t10.hotspot + " of them in a revenue hotspot). Costs are amounts budgeted in the underwriting sheets. BBQ grill, covered deck, outdoor lounge and views are not in the listing data; the covered-living row below is from the photos.</p>" +
+      '<h4 class="bbx-h4">What it looks like: basic to premium</h4>' + libraryHtml("bb3"));
+
+    // 4 Location
+    const areaRows = s.areas.all.map((a) => {
+      const L3 = BBC.loc3[a.id], a3 = area3("3BR", a.id), a4 = area3("4–5BR", a.id);
+      return "<tr><th>" + a.area + "</th><td>" + L3.doc + "</td><td>" + a.n + ' <span class="muted">(' + a3.n + "+" + a4.n + ")</span></td><td>" + thin(a.n, K(a.median)) + "</td><td>" + thin(a.n, X(a.idx)) + "</td><td>" + s.areaAbove100[a.id] + '</td><td class="note">' + L3.read() + "</td></tr>";
+    });
+    const hotRows = s.hot.map((x) => "<tr><th>" + x.name + "</th><td>" + x.n + "</td><td>" + thin(x.n, K(x.median)) + "</td></tr>").concat(["<tr><th>Outside every hotspot</th><td>" + s.hotOut.n + "</td><td>" + K(s.hotOut.median) + "</td></tr>"]);
+    h += sub("bb3", "location", 4, "Location", '<p class="subsection-lede">Every Medium Cabins home by performance for its size, the document’s comps (ringed) and the revenue hotspots.</p>' +
+      '<div class="bbx-map bbx-map--wide" id="bb3-map"></div>' +
+      table([{ t: "Area", l: 1 }, { t: "Document", l: 1 }, "Homes <span class=muted>(3BR+4–5BR)</span>", "Median", "vs size", "$100k+", { t: "Read", l: 1 }], areaRows, "data-table--wrap bbx-area3") +
+      '<div class="bbx-2col bbx-2col--top">' + table([{ t: "Hotspot", l: 1 }, "Homes", "Median"], hotRows) +
+      '<div><p class="bbx-note">Distance to the West Entrance (median, homes): ' + s.locs.all.map((r) => r.loc + " " + K(r.median) + " (" + r.n + ")").join(" · ") + '.</p><p class="bbx-note">Hotspots are the market’s revenue clusters found on all sizes (dashed gold outlines on the map); the restored North Island Park line in the document is checked in the table above.</p></div></div>' +
+      read('<p class="bbx-read__title">The document’s ranking holds; the hotspots carry the top of the range.</p><p>Henrys Lake leads (' + K(area3("all", "henrys").median) + ", " + area3("all", "henrys").n + " homes) and the restored North Island Park line checks out (" + K(area3("all", "north").median) + " across " + area3("all", "north").n + " homes, led by Chandler’s Lodge and Aspen Heights Cabin). Macks Inn has the most homes to buy outside the reservoir (" + area3("all", "macks").n + "). " +
+        "Across all areas, the " + s.hotIn.n + " homes inside a revenue hotspot earn a median " + K(s.hotIn.median) + " against " + K(s.hotOut.median) + " outside, and " + t10.hotspot + " of the top ten sit in one: for the $100–120k tier, buy in Henrys Lake east, Trude or the reservoir’s northeast arm. The reservoir at large (" + K(area3("all", "reservoir").median) + ") suits the $60–80k tier only, as the document’s “alternative” label says.</p>"));
+
+    // 5 Guests
+    const gA = Object.assign({ label: "Medium Cabins" }, R.bb3), gB = Object.assign({ label: "4BR+" }, R.bb2);
+    h += sub("bb3", "guests", 5, "Traveller ICP and demand", '<div class="bbx-2col"><div class="bbx-card">' +
+      '<h4 class="bbx-h4" style="margin-top:0">Airbnb trip tags on reviews</h4>' + tagStack("3BR", s.demo["3BR"].n + " listings", s.demo["3BR"]) + tagStack("4–5BR", s.demo["4–5BR"].n + " listings", s.demo["4–5BR"]) + tagStack("Whole market", BB.n + " listings", DEMOGRAPHICS.marketWide) +
+      '<h4 class="bbx-h4">Who the review text says came <span class="title-note">reviews naming a party</span></h4>' + partyStack("3BR", R["3BR"]) + partyStack("4–5BR", R.bb3_45) + "</div>" +
+      '<div class="bbx-card"><h4 class="bbx-h4" style="margin-top:0">What Medium Cabins guests write about <span class="title-note">% of ' + R.bb3.reviews.toLocaleString() + " reviews</span></h4>" +
+      mentionBars(gA, gB, [["yellowstone", "Yellowstone"], ["quiet", "Quiet, private, peaceful"], ["hottub", "Hot tub"], ["cozy", "Cozy, charming"], ["kitchen", "Kitchen, dining table"], ["beds", "Beds and bedding"], ["space", "Space, room for all, bunks"], ["kids", "Kids and grandkids"], ["firepit", "Fire pit"], ["game", "Games, game room"]]) +
+      '<p class="bbx-note">Gold tick: the same share in 4BR+ reviews.</p></div></div>' +
+      read("<p><strong>Families first, friends second, couples rarely.</strong> In reviews that say who came, families are " + BBX.pct(R.bb3.party.family) + ", friends and groups " + BBX.pct(R.bb3.party.friends) + " and couples " + BBX.pct(R.bb3.party.couple) + " (" + BBX.pct(R["3BR"].party.couple) + " at 3BR). Airbnb’s trip tags agree with the document’s ICP: " + BBX.pct(s.demo.all.kids) + " kids, " + BBX.pct(s.demo.all.group) + " group.</p>" +
+        "<p><strong>They buy the setting, not the size.</strong> Guests write about Yellowstone (" + BBX.pct(R.bb3.mention.yellowstone) + "), quiet (" + BBX.pct(R.bb3.mention.quiet) + ") and the hot tub (" + BBX.pct(R.bb3.mention.hottub) + ") more than space (" + BBX.pct(R.bb3.mention.space) + ", against " + BBX.pct(R.bb2.mention.space) + " at 4BR+) or games (" + BBX.pct(R.bb3.mention.game, 1) + "). So: sleeping arrangements that work and a table for everyone, but no game room. <strong>Pets matter at 3BR:</strong> " + BBX.pct(s.demo["3BR"].pet, 1) + " of 3BR trip tags are pets against " + BBX.pct(s.demo["4–5BR"].pet, 1) + " at 4–5BR, so pet-friendly is worth offering in the smaller homes.</p>") +
+      '<p class="caption">Same method and caveats as the other boxes: ' + R.bb3.reviews.toLocaleString() + " reviews of " + R.bb3.listings + " listings (3BR reviews collected 2026-12-03), mostly from the summer and autumn.</p>");
+
+    // 6 Financials
+    const sheets = BB.uw.filter((u) => !u.noDown).slice().sort((a, c) => a.price - c.price);
+    sheets.forEach((u) => { u.notes = sheetNotes(u); });
+    const ptRows = F.priceTable3.map((r) => "<tr><th>" + K(r.price) + "</th><td>" + K(r.breakEven) + "</td><td>" + r.nBE + " of " + s.all.n + " (" + BBX.pct(r.shareBE) + ")</td><td>" + K(r.screen) + "</td><td>" + BBX.pct(r.shareScreen) + "</td></tr>");
+    const bandRows = s.docTiers.map((t) => "<tr><th>" + t.label + "</th><td>" + K(t.rev[0]) + "–" + K(t.rev[1]) + "</td><td>" + K(t.price[0]) + "–" + K(t.price[1]) + "</td><td>" + K(t.beLo) + "–" + K(t.beHi) + "</td><td>" + K(t.supports[0]) + "–" + K(t.supports[1]) + "</td></tr>");
+    h += sub("bb3", "financials", 6, "Financial and acquisition justification",
+      '<p class="subsection-lede">No underwriting sheet is a Medium Cabin, so the price test uses the sheets’ own economics. Across the ' + F.fit.n + " sheets with a down payment, break-even revenue is almost a straight line in price (≈ " + K(F.fit.a) + " + " + (F.fit.b * 100).toFixed(1) + "% of price, r² " + F.fit.r2 + "). The dashed line below is that fit; the dots are the sheets.</p>" +
+      '<div class="bbx-chart" id="bb3-uw"></div>' + COC_LEGEND +
+      '<h4 class="bbx-h4">What each price needs</h4>' +
+      table([{ t: "Purchase price", l: 1 }, "Break-even revenue (fit)", "Medium Cabins at or above it", "Revenue for the 20% screen", "Share at or above the screen"], ptRows) +
+      '<h4 class="bbx-h4">The document’s price bands against its revenue tiers</h4>' +
+      table([{ t: "Document tier", l: 1 }, "Revenue target", "Price band", "Break-even at the band’s ends", "Price the target supports at 20%"], bandRows) +
+      read('<p class="bbx-read__title">Every band works at its lower end; the top of each band is a ceiling.</p><p>Each tier’s revenue target clears break-even across most of its price band, so the bands are not unsafe. But at the 20% screen the targets support ' + s.docTiers.map((t) => K(t.supports[0]) + "–" + K(t.supports[1])).join(", ") + ": the upper ends ($500k, $600k, $750k) need revenue above each tier’s own target. At $750k break-even is " + K(F.priceTable3[4].breakEven) + ", which only " + F.priceTable3[4].nBE + " of the " + s.all.n + " homes reach.</p>" +
+        "<p>Underwrite a traditional cabin at about $300–400k on the segment median (" + K(s.all.median) + "), an attractive cabin at $400–500k on the updated-cabin median (" + K(D.attractive.median) + "), and keep $500k+ for chalets and A-frames with updated interiors in a hotspot (" + K(D.distinct.updatedOnly.median) + " median, " + D.distinct.updatedOnly.n + " homes).</p>") +
+      read('<p class="bbx-read__title">Inputs to keep in view</p><p>The fit uses the sheets as they are: 10% down at 7.5% over 30 years, setup ' + K(BB.fin.setupMin) + "–" + K(BB.fin.setupMax) + " and OPEX " + M(BB.fin.opexMonthlyMin) + "–" + M(BB.fin.opexMonthlyMax) + " a month, sized for 4–5BR homes; a 3BR’s furnishing and OPEX may run lower, which would lower break-even. Sheets 111 and 117 (no down payment) are left out. The comp sets of sheets " + BB.uw.filter((u) => u.compsIn3).map((u) => u.sheet).filter((v, i, a) => a.indexOf(v) === i).join(", ") + " include Medium Cabins homes, but none of them underwrites a 3BR.</p>", "bbx-read--warn"));
+
+    // 7 Risks
+    h += sub("bb3", "risks", 7, "Acquisition risks for this box", '<div class="bbx-risks">' + [
+      ["Occupancy above the bedroom count", "A 3BR marketed for 10 relies on lofts, bunks and sofa beds. Septic systems are sized by bedrooms; confirm approved occupancy before buying on a 10-guest revenue case (document)."],
+      ["Paying a 4BR price for a 3BR’s revenue", "4–5BRs sleeping 11 or fewer earn what 3BRs do. Don’t pay for the extra bedroom unless the plan adds capacity to 12+."],
+      ["The interior budget", "The step from " + K(D.traditional.median) + " to " + K(BB.finishPerf.bb3.updated.median) + " is mostly the interior. Price in the update for any traditional cabin outside a hotspot."],
+      ["Thin top tier", "The $100–120k tier rests on " + (BB.levels3[3].n + BB.levels3[4].n) + " homes, most in three hotspots with little stock. Don’t underwrite it as the default case."],
+      ["Distance", "Homes beyond 35 km of the West Entrance earn " + K(loc(s.locs.all, "35 km+").median) + " (" + loc(s.locs.all, "35 km+").n + " homes): a $60–80k product at best."],
+    ].map((r) => '<div class="bbx-risk"><strong>' + r[0] + "</strong>" + r[1] + "</div>").join("") + '</div><p class="caption">Shared with the other boxes and not repeated here: private CC&amp;Rs, winter access, parking and summer-heavy demand (see <a href="#justification">Justification</a>).</p>');
+
+    h += "</div>";
+    sec.innerHTML = h;
+
+    const P = BB.points.filter((p) => p.in3);
+    BBX.ladder($("bb3-ladder"), {
+      pts: P, noun: "Medium Cabins homes", groups: BBX.DESIGN3, order: ["distinct", "attractive", "traditional"], rest: "unclassified", groupOf: dgOf,
+      sizes: [["all", "All", () => true], ["3BR", "3BR", (p) => p.br === 3], ["4-5BR", "4–5BR", (p) => p.br >= 4]],
+      sleeps: [["all", "Any", () => true], ["6-8", "6–8", (p) => p.sl <= 8], ["9-11", "9–11", (p) => p.sl >= 9]],
+      isRef: (p) => !!p.ref3, refTag: (p) => "Document comp · " + p.ref3.map((x) => BBC.roles3[x]).join(" · "), refLabel: "Document comps only", refLegend: "Comp cited in the document",
+      targets: [{ lo: 60000, hi: 80000, label: "Traditional target", size: "all" }, { lo: 80000, hi: 100000, label: "Attractive target", size: "all" }, { lo: 100000, hi: 120000, label: "Distinctive target", size: "all" }],
+    });
+    BBX.uwChart($("bb3-uw"), withDx(sheets), {
+      xMin: 250000, xMax: 1000000, xStep: 100000, yMin: 40000, yMax: 160000, yStep: 10000, screen: 0.2, height: 420, screenLabelAt: 0.2,
+      fit: { a: F.fit.a, b: F.fit.b, label: "Break-even fitted across the sheets", at: 0.43 },
+      priceBands: s.docTiers.map((t) => ({ lo: t.price[0], hi: t.price[1], label: t.label.split(" with")[0] + " " + K(t.price[0]) + "–" + K(t.price[1]) })),
+      hLines: [{ v: s.all.median, label: "Segment median " + K(s.all.median) }, { v: s.all.p75, label: "Top 25% " + K(s.all.p75) }, { v: s.all.p90, label: "Top 10% " + K(s.all.p90) }],
+      aria: "Underwriting sheets with a down payment: price against revenue cases, with the fitted break-even line and the Medium Cabins price bands",
+    });
+    BBX.boxMap($("bb3-map"), {
+      box: "bb3", match: (p) => p.in3, noun: "Medium Cabins homes", aria: "Map of Medium Cabins listings",
+      isRef: (p) => !!p.ref3, refTag: (p) => "Document comp · " + p.ref3.map((x) => BBC.roles3[x]).join(" · "),
+      styleLabel: (p) => BBX.DESIGN3[dgOf(p)].label,
+      buckets: [{ key: "3BR", label: "3BR", match: (p) => p.br === 3 }, { key: "4BR", label: "4BR", match: (p) => p.br === 4 }, { key: "5BR", label: "5BR", match: (p) => p.br === 5 }],
     });
   }
   function tierRow(t, readTxt) {
@@ -644,43 +861,44 @@
   // Justification + regulations
   // =========================================================================
   function renderJustification() {
-    const s1 = BB.seg.bb1, s2 = BB.seg.bb2;
+    const s1 = BB.seg.bb1, s2 = BB.seg.bb2, s3 = BB.seg.bb3, F = BB.fin.fit;
     const item = (t, li) => '<div class="bbx-just__item"><h3>' + t + "</h3><ul>" + li.map((x) => "<li>" + x + "</li>").join("") + "</ul></div>";
     $("just-body").innerHTML = '<div class="bbx-just">' +
-      item("Why these two", [
-        "They sit at the two ends of the market, where Island Park behaves differently: couples at 1–2BR, families and groups at 4BR+, with different location effects and a different standard kit.",
-        "Both can be bought at prices the underwriting shows can work: about $250–400k for a couples cabin (break-even near the 2BR top quarter), and $424–755k for the 4–5BR sheets that reach 6%+ mid-case cash on cash.",
-        "The 3BR middle (63 homes) is left out on purpose; this page doesn’t add a third box.",
+      item("Why these three", [
+        "They split the market by how many guests the home sleeps: couples at 1–2BR, families and friends at 6–11, larger families and groups at 12–16+. Each has its own guest mix, location effect and standard kit.",
+        "Each can be bought at prices the underwriting shows can work: about $250–400k for a couples cabin (break-even near the 2BR top quarter); up to about " + K((s3.all.median - F.a) / F.b) + " for a medium cabin earning the segment median (" + K(s3.all.median) + ", on the sheets’ break-even line); and $424–755k for the 4–5BR sheets that reach 6%+ mid-case cash on cash.",
+        "Medium Cabins shares " + s3.overlap.n + " 4–5BR homes with Large Houses. Neither box is redrawn: a shared home is read by its capacity, as a Medium Cabin, unless the plan adds bunks and baths to reach 12+.",
       ]) +
       item("Where the opportunities are", [
         "Couples Retreat: 2BRs within 35 km of the West Entrance, Macks Inn first for supply; Henrys Lake and North Island Park when one comes up.",
+        "Medium Cabins: 3BRs that sleep 8–10 within 35 km of the park; the $100k+ tier only in Henrys Lake east, Trude and the reservoir’s northeast arm (" + K(s3.hotIn.median) + " median inside a hotspot, " + K(s3.hotOut.median) + " outside).",
         "Large Houses: 4BRs in Henrys Lake east and the north end of the corridor; 5BR+ in the reservoir’s south shore and northeast arm.",
         "Not the reservoir at large for 4BRs (" + X(area2("4BR", "reservoir").idx) + "), and not Last Chance & Harriman for either box.",
         "Value-add: ordinary or dated 4BR+ homes reach the top quarter in Henrys Lake and the hotspots (" + BB.vaStats.bb2.prime.top + " of " + BB.vaStats.bb2.prime.n + "), almost never elsewhere (" + BB.vaStats.bb2.rest.top + " of " + BB.vaStats.bb2.rest.n + "); outside those pockets, price in a full interior update.",
       ]) +
       item("What separates the winners", [
-        "Capacity matched to the guest: 1–2BRs with a second bath or room for 7+ earn " + X(s1.outSpec.idx) + " their size’s median against " + X(s1.inSpec.idx) + " inside the stated spec; at 4–5BR, 2.5+ baths and 12–16 sleeps are what lift a home from the $80k band to $100k+.",
-        "Finish matters at 4BR+, not at 1–2BR: updated 4BR+ interiors earn " + X(BB.finishPerf.bb2.updated.idx) + " against " + X(BB.finishPerf.bb2.dated.idx) + " for dated ones, while 1–2BR finishes make no measurable difference.",
+        "Capacity matched to the guest: 1–2BRs with a second bath or room for 7+ earn " + X(s1.outSpec.idx) + " their size’s median against " + X(s1.inSpec.idx) + " inside the stated spec; at 4–5BR, 2.5+ baths and 12–16 sleeps are what lift a home from the $80k band to $100k+. In between, capacity is what counts, not bedrooms: a 3BR sleeping 10 earns what a 4BR sleeping 10 does.",
+        "Finish matters from 3BR up, and most in Medium Cabins: updated interiors there earn " + K(BB.finishPerf.bb3.updated.median) + " against " + K(BB.finishPerf.bb3.standard.median) + " standard; updated 4BR+ interiors earn " + X(BB.finishPerf.bb2.updated.idx) + " their size against " + X(BB.finishPerf.bb2.dated.idx) + " dated; 1–2BR finishes make no measurable difference.",
         "The outdoor scene: hot tub and fire pit as standard; a sauna at 4BR; a game room at 5BR+. A chalet shell adds something at 4BR only (" + X(BB.styleCmp.chalet.by["4BR"].idx) + " against " + X(BB.styleCmp.other.by["4BR"].idx) + "); waterfront isn’t needed.",
       ]) +
       item("Major risks", [
         "Targets above typical: the Couples Retreat’s $70k floor is the " + ord(s1.target.pctLo) + " percentile; underwrite conservative cases at the competitive band.",
         "Thin samples: Henrys Lake has " + area2("all", "henrys").n + " 4BR+ and " + area1("all", "henrys").n + " 1–2BR listings, so its premium is consistent but hard to buy.",
-        "Private CC&Rs, septic capacity against marketed occupancy, winter access, and summer-heavy demand.",
-        "Data limits: Revenue Potential is modelled Airbnb revenue for the trailing year, not owner-reported income; " + (s1.quality.possibly + s2.quality.possibly) + " of the " + (s1.all.n + s2.all.n) + " homes in the two boxes are “Possibly Good” data.",
+        "Private CC&Rs, septic capacity against marketed occupancy (10 guests in a 3BR, 14–16 in a 4–5BR), winter access, and summer-heavy demand.",
+        "Data limits: Revenue Potential is modelled Airbnb revenue for the trailing year, not owner-reported income, and the data has no purchase prices; " + BB.points.filter((p) => p.q !== "Good").length + " of the " + BB.points.length + " homes in the three boxes are “Possibly Good” data.",
       ]) + "</div>";
     const R = STR_REGULATIONS.primary;
     $("just-regs").innerHTML = '<div class="bbx-card bbx-regs"><div><p><span class="bbx-tier">● ' + R.tier + "</span> " + E(R.badge) + "</p><p>" + R.tierNote + "</p>" +
       '<p class="bbx-note">From the market page’s <a href="index.html#regulations">Section 6: STR Regulations</a> (verified 2026-09-17), which carries the sources.</p></div><div><strong>What it means for each box</strong><ul>' +
-      "<li>No permit, cap or owner-occupancy rule for either box; Airbnb and Vrbo remit the 8% lodging taxes.</li>" +
+      "<li>No permit, cap or owner-occupancy rule for any box; Airbnb and Vrbo remit the 8% lodging taxes.</li>" +
       "<li><strong>Private covenants are the real gate.</strong> The document names Pinehaven and Sawtelle Estates as restricted and Yellowstone Acres as STR-eligible on select lots only (not independently checked here). Sheet 107 is on N Pinehaven Dr.</li>" +
-      "<li>Large houses: septic is sized by bedrooms, so confirm approved occupancy before marketing 14–16 guests.</li>" +
+      "<li>Medium Cabins and Large Houses: septic is sized by bedrooms, so confirm approved occupancy before marketing 10 guests in a 3BR or 14–16 in a 4–5BR.</li>" +
       "<li>Avoid Forest Service leasehold cabins with commercial-use restrictions (document).</li></ul></div></div>";
   }
 
   function renderFooter() {
     $("bbx-footer").innerHTML = "Island Park, ID buy boxes · market data: IslandPark - ID - Iqbal.xlsx, Cleaned_Data (snapshot " + BB.snapshot + "), " + BB.n + " entire homes; Revenue Potential is the data provider’s modelled annual Airbnb revenue, not realised owner income. " +
-      "“For its size” compares each home with the median of its bedroom bucket (1BR, 2BR, 3BR, 4BR, 5BR+), as on the market page. Underwriting: Island Park Underwriting Iqbal.xlsx (13 sheets, 2026-11-29). Design references and their photos: the Airbnb listings linked in BuyBox-Island Park.docx (photos fetched 2026-12-01 for internal research). " +
+      "“For its size” compares each home with the median of its bedroom bucket (1BR, 2BR, 3BR, 4BR, 5BR+), as on the market page. Underwriting: Island Park Underwriting Iqbal.xlsx (13 sheets, 2026-11-29). Design references and their photos: the Airbnb listings linked in BuyBox-Island Park.docx and BuyBox-Island Park - Medium Cabins.docx (photos fetched 2026-12-01 and 2026-12-03 for internal research). " +
       "Reviews: " + BB.reviews.source + "; only aggregate counts are shown. Built " + BB.generated + ".";
   }
 
@@ -696,7 +914,7 @@
   }
   function initNav() {
     const links = Array.from(document.querySelectorAll(".site-nav a[href^='#']"));
-    const targets = links.map((l) => ({ l, s: document.querySelector(l.getAttribute("href")) })).filter((t) => t.s && !/^#bb[12]$/.test(t.l.getAttribute("href")));
+    const targets = links.map((l) => ({ l, s: document.querySelector(l.getAttribute("href")) })).filter((t) => t.s && !/^#bb[123]$/.test(t.l.getAttribute("href")));
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return;
       links.forEach((l) => l.classList.remove("site-nav__link--active"));
@@ -707,7 +925,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    renderHero(); renderDoc(); renderOverview(); renderPicker(); renderBox1(); renderBox2(); renderJustification(); renderFooter(); initLightbox(); initNav(); initBoxLinks();
+    renderHero(); renderDoc(); renderOverview(); renderPicker(); renderBox1(); renderBox2(); renderBox3(); renderJustification(); renderFooter(); initLightbox(); initNav(); initBoxLinks();
     const start = boxOf(location.hash) || "bb1";
     showBox(start);
     if (location.hash && location.hash.length > 1) { const t = document.querySelector(location.hash); if (t) setTimeout(() => t.scrollIntoView(), 200); }

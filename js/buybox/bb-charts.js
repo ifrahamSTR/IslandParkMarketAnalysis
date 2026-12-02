@@ -213,6 +213,13 @@ BBX.uwChart = function (host, sheets, opts) {
       const lx = opts.xMin + (opts.xMax - opts.xMin) * (opts.screenLabelAt || 0.3);
       svg.appendChild(svgEl("text", { x: sx(lx), y: sy(lx * opts.screen) - 8, class: "bbx-screen__label", "text-anchor": "middle", transform: "rotate(" + (Math.atan2(sy(opts.xMax * opts.screen) - sy(opts.xMin * opts.screen), sx(opts.xMax) - sx(opts.xMin)) * 180 / Math.PI).toFixed(1) + " " + sx(lx) + " " + (sy(lx * opts.screen) - 8) + ")" }, "20% screen: revenue = 20% of price"));
     }
+    // fitted break-even line across the sheets (Medium Cabins price test)
+    if (opts.fit) {
+      const f = (v) => opts.fit.a + opts.fit.b * v;
+      svg.appendChild(svgEl("line", { x1: sx(opts.xMin), y1: sy(f(opts.xMin)), x2: sx(opts.xMax), y2: sy(f(opts.xMax)), class: "bbx-fit" }));
+      const lx = opts.xMin + (opts.xMax - opts.xMin) * (opts.fit.at || 0.62);
+      svg.appendChild(svgEl("text", { x: sx(lx), y: sy(f(lx)) + 16, class: "bbx-fit__label", "text-anchor": "middle", transform: "rotate(" + (Math.atan2(sy(f(opts.xMax)) - sy(f(opts.xMin)), sx(opts.xMax) - sx(opts.xMin)) * 180 / Math.PI).toFixed(1) + " " + sx(lx) + " " + (sy(f(lx)) + 16) + ")" }, opts.fit.label));
+    }
     sheets.forEach((s) => {
       const c = s.cases, x = sx(s.price), st = BBX.cocStatus(c.mid.coc);
       const g = svgEl("g", { class: "bbx-uw", "data-key": s.sheet + s.street });
