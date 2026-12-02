@@ -94,7 +94,7 @@ BBC.names = {
   "1360076435500745082": { name: "Buttercup", short: "Buttercup", desc: "Mid-century arched (gothic-arch) cabin" },
   "1308260996569139600": { name: "Last Chance Hideaway", short: "Last Chance Hideaway", desc: "True A-frame in the pines" },
   "51231528": { name: "Balsam Cabin", short: "Balsam", desc: "Two-storey A-frame hybrid with stacked decks" },
-  "1265229442245816443": { name: "Handcrafted Log Cabin, Henrys Lake", short: "Henrys Lake Log Cabin", desc: "Traditional log cabin with covered porch and barrel sauna" },
+  "1265229442245816443": { name: "Henrys Lake Handcrafted Log Cabin", short: "Henrys Lake Log Cabin", desc: "Traditional log cabin with covered porch and barrel sauna" },
   "27140328": { name: "Uncle Tom’s Cabin", short: "Uncle Tom’s", desc: "Classic log cabin on a private acre, dated rustic interior" },
   "1308831338509192757": { name: "Isle Haven", short: "Isle Haven", desc: "New-build glass-gable chalet with pickleball court" },
   "1209589373692476222": { name: "Midnight Pines", short: "Midnight Pines", desc: "Modern black glass-gable chalet with turf sport court" },

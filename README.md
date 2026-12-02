@@ -128,3 +128,7 @@ Research files (in `../research/buybox/`, not published):
 - `feature_photos.json` with `feature_spec.py`.
 
 `build_buybox.py` reads them and saves the used photos to `assets/buybox/ladder/` (640px) and `assets/buybox/amen/` (800px). Photos are lazy-loaded on the page.
+
+### Document block, 2026-12-03
+
+The buy-box document block has two views: **Updated with research** (default) and **Original document**. The rendered text is never changed. The updated view adds, from `js/buybox/bb-doc.js`: a verdict summary (confirmed / qualified / revisit, 17 criteria, linked to the analysis), 29 research notes under the matching table rows, and the property name beside each Airbnb link. Every figure is read from `BB`. The original view hides all of it, and the original .docx is still the download.
